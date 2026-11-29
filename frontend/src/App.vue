@@ -12,7 +12,7 @@ import { recordDetailView } from './utils/interactions.js';
 const allAttractions = ref([]);
 // 当前筛选后的景点
 const attractions = ref([]);
-const activePage = ref('home')
+const activePage = ref('home');
 
 // 用户信息
 const account = ref(null);
@@ -260,7 +260,7 @@ onMounted(() => {
         </el-header>
 
         <el-main class="site-main">
-            <section class="hero">
+            <section v-if="activePage !== 'home'" class="hero">
                 <p class="eyebrow">DISCOVER MACAO</p>
                 <h1 v-if="activePage === 'attractions'">在澳门，发现城市的另一面。</h1>
                 <h1 v-else-if="activePage === 'discovery'">从街头味道到澳门手信。</h1>
@@ -278,7 +278,13 @@ onMounted(() => {
                 <p v-else>查看和管理你收藏的景点、美食与澳门手信。</p>
             </section>
 
-            <template v-if="activePage === 'attractions'">
+            <HomePage
+                v-if="activePage === 'home'"
+                :attractions="allAttractions"
+                @navigate="activePage = $event"
+                @open-place="openAttractionDetails"
+            />
+            <template v-else-if="activePage === 'attractions'">
                 <el-card shadow="never">
                     <el-form label-position="top" @submit.prevent="loadAttractions">
                         <el-row :gutter="16">
