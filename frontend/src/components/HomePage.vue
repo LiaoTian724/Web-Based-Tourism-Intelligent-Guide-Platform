@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue';
+import TodayPanel from './TodayPanel.vue';
 import { tourRoutes } from '../data/tourRoutes';
 
 const props = defineProps({
@@ -7,10 +8,13 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    themes: {
+        type: Array,
+        default: () => [],
+    },
 });
 
-const emit = defineEmits(['navigate', 'open-place']);
-
+const emit = defineEmits(['navigate', 'open-place', 'explore-theme']);
 const selectedTour = ref(null);
 
 // 根据图片编号查找已有景点照片
@@ -37,9 +41,54 @@ const routeStops = computed(() => {
         };
     });
 });
+
+// 根据主题统计景点数量，并寻找对应展示图片
+const themeCards = computed(() => {
+    const result = [];
+
+    // 遍历每一个主题
+    for (const item of props.themes) {
+        // 跳过没有 value 的主题
+        if (!item.value) {
+            continue;
+        }
+
+        // 保存属于当前主题的景点
+        const matchedPlaces = [];
+
+        // 遍历所有景点
+        for (const place of props.attractions) {
+            // 获取当前景点的主题列表
+            const topics = place.sight_topics || [];
+
+            // 检查景点是否属于当前主题
+            for (const topic of topics) {
+                if (topic.id === item.value) {
+                    matchedPlaces.push(place);
+                    break;
+                }
+            }
+        }
+
+        // 查找第一个有图片的景点
+        let imageUrl = '';
+        for (const place of matchedPlaces) {
+            if (place.image_url) {
+                imageUrl = place.image_url;
+                break;
+            }
+        }
+        // 将当前主题的信息添加到结果中
+        result.push({
+            ...item,
+            count: matchedPlaces.length,
+            image_url: imageUrl,
+        });
+    }
+
+    return result;
+});
 </script>
-
-
 
 <template>
     <section v-if="!selectedTour">
@@ -58,6 +107,43 @@ const routeStops = computed(() => {
 
                 <el-button @click="emit('navigate', 'planner')"> 规划行程 </el-button>
             </el-space>
+        </section>
+
+        <!-- 今日出行 -->
+        <TodayPanel />
+
+        <!-- 主题观光 -->
+        <section class="page-section">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">EXPLORE BY THEME</p>
+                    <h2>主题观光</h2>
+                </div>
+
+                <el-text type="info"> 根据景点类型探索澳门 </el-text>
+            </div>
+
+            <el-row :gutter="20" class="card-row">
+                <el-col v-for="item in themeCards" :key="item.value" :xs="24" :sm="12" :lg="8">
+                    <el-card class="content-card" shadow="hover">
+                        <el-image
+                            v-if="item.image_url"
+                            :src="item.image_url"
+                            :alt="item.label"
+                            fit="cover"
+                            loading="lazy"
+                            class="card-image"
+                        />
+
+                        <div v-else class="image-placeholder card-image">暂无图片</div>
+                        <h3>{{ item.label }}</h3>
+                        <p class="summary">{{ item.count }} 个相关景点</p>
+                        <el-button type="primary" @click="emit('explore-theme', item.value)">
+                            浏览景点
+                        </el-button>
+                    </el-card>
+                </el-col>
+            </el-row>
         </section>
 
         <!-- 主题路线 -->
@@ -82,23 +168,15 @@ const routeStops = computed(() => {
 
                         <el-space wrap>
                             <el-tag>{{ tour.area }}</el-tag>
-                            <el-tag type="info">
-                                {{ tour.duration }}
-                            </el-tag>
+                            <el-tag type="info">{{ tour.duration }}</el-tag>
                         </el-space>
-
                         <h3>{{ tour.name }}</h3>
-
-                        <p class="summary">
-                            {{ tour.note }}
-                        </p>
-
-                        <el-button type="primary" @click="selectedTour = tour">
-                            查看路线
-                        </el-button>
+                        <p class="summary">{{ tour.note }}</p>
+                        <el-button type="primary" @click="selectedTour = tour">查看路线</el-button>
                     </el-card>
                 </el-col>
             </el-row>
+            
         </section>
     </section>
 

@@ -116,11 +116,9 @@ function buildAttractionParams() {
 // 根据最后一次成功查询生成导出地址
 const exportUrl = computed(() => {
     const query = appliedQuery.value;
-
     if (query === null) {
         return '';
     }
-
     return query ? `/api/attractions/export/?${query}` : '/api/attractions/export/';
 });
 
@@ -181,6 +179,20 @@ function resetFilters() {
     category.value = '';
     theme.value = '';
     lessKnownOnly.value = false;
+    loadAttractions();
+}
+
+// 从首页主题卡片进入对应的景点筛选结果
+function exploreTheme(selectedTheme) {
+    keyword.value = '';
+    region.value = '';
+    category.value = '';
+    theme.value = selectedTheme;
+    lessKnownOnly.value = false;
+
+    selectedId.value = null;
+    activePage.value = 'attractions';
+
     loadAttractions();
 }
 
@@ -281,8 +293,10 @@ onMounted(() => {
             <HomePage
                 v-if="activePage === 'home'"
                 :attractions="allAttractions"
+                :themes="themes"
                 @navigate="activePage = $event"
                 @open-place="openAttractionDetails"
+                @explore-theme="exploreTheme"
             />
             <template v-else-if="activePage === 'attractions'">
                 <el-card shadow="never">
