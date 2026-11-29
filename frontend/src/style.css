@@ -1,6 +1,6 @@
 /* Element Plus 绿色主题 */
 :root {
-    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
     color: #263b32;
     background: #f6f7f4;
     --el-color-primary: #315d4b;
@@ -10,15 +10,22 @@
     --el-color-primary-light-8: #d6dfdb;
     --el-color-primary-light-9: #eaf0ed;
     --el-color-primary-dark-2: #274a3c;
-    --el-font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    --el-font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
 
 * {
     box-sizing: border-box;
 }
-body { margin: 0; }
-h2 { margin: 0; font-size: 22px; }
-p { line-height: 1.8; }
+body {
+    margin: 0;
+}
+h2 {
+    margin: 0;
+    font-size: 22px;
+}
+p {
+    line-height: 1.8;
+}
 
 /* 网站框架与旅游页面视觉 */
 .site-header {
@@ -82,7 +89,8 @@ p { line-height: 1.8; }
     font-size: 11px;
     letter-spacing: 2px;
 }
-.hero > p:last-child, .muted {
+.hero > p:last-child,
+.muted {
     color: var(--el-text-color-secondary);
     font-size: 14px;
 }
@@ -100,7 +108,8 @@ p { line-height: 1.8; }
 .section-gap {
     margin-top: 16px;
 }
-.section-bottom, .card-row > .el-col {
+.section-bottom,
+.card-row > .el-col {
     margin-bottom: 20px;
 }
 .loading-region {
