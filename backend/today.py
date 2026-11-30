@@ -1,9 +1,6 @@
-# 创建 Django 天气接口
-
-
 """澳门今日出行数据接口：实时天气与官方出行信息。"""
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from math import isfinite
 from urllib.error import URLError
 from urllib.request import Request, urlopen
@@ -70,7 +67,9 @@ def get_weather():
         try:
             request = Request(WEATHER_FEED, headers={"Accept": "application/xml"})
             with urlopen(request, timeout=5) as response:
-                xml_data = response.read(32000)
+                xml_data = response.read(
+                    32000
+                )  # 读取服务器返回的数据，最多读取 32000 字节。
 
             return parse_weather(xml_data)
 
@@ -91,17 +90,7 @@ def get_weather():
             "status": "unavailable",
         }
 
-    # 判断数据是否过期
-    observed_at = datetime.fromisoformat(data["observed_at"])
-    age = timezone.now() - observed_at
-    status = (
-        "recent" if timedelta(minutes=-20) <= age <= timedelta(hours=2) else "stale"
-    )
-
-    return {
-        **data,
-        "status": status,
-    }
+    return data
 
 
 @require_GET

@@ -88,7 +88,28 @@ function openAttractionDetails(place) {
 
 // Google Maps 导航
 function googleMapsUrl(place) {
-    return `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lng}`;
+    // 优先使用景点名称搜索
+    // 优先使用景点名称
+    let query = '';
+
+    if (place.name && place.name.trim() !== '') {
+        query = place.name + ' 澳门';
+    }
+    // 没有名称时，使用经纬度
+    else if (
+        place.lat != null &&
+        place.lng != null &&
+        String(place.lat).trim() !== '' &&
+        String(place.lng).trim() !== '' &&
+        Number.isFinite(Number(place.lat)) &&
+        Number.isFinite(Number(place.lng))
+    ) {
+        query = `${place.lat},${place.lng}`;
+    }
+
+    // 没有名称和有效经纬度，不生成链接
+    if (query === '') return '';
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
 function buildAttractionParams() {
@@ -122,54 +143,77 @@ const exportUrl = computed(() => {
     return query ? `/api/attractions/export/?${query}` : '/api/attractions/export/';
 });
 
-// 获取完整景点目录，不使用任何筛选条件
-async function loadAllAttractions() {
-    try {
-        const response = await fetch('/api/attractions/');
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
-
-        const data = await response.json();
-        allAttractions.value = data.items || [];
-    } catch (err) {
-        console.error('获取完整景点目录失败:', err);
+// 统一获取景点数据
+async function fetchAttractions(params = new URLSearchParams()) {
+    // 如果正在加载，就不重复请求
+    if (loading.value) {
+        return;
     }
-}
-
-// 从 Django 获取景点
-async function loadAttractions() {
-    // 避免重复发送请求
-    if (loading.value) return;
-
     loading.value = true;
     error.value = '';
 
-    const params = buildAttractionParams();
-    const query = params.toString();
+    const query = params.toString(); // 获取搜索参数
+    let url = '/api/attractions/'; // 拼接请求网址
+    if (query !== '') {
+        url = url + '?' + query;
+    }
 
-    const url = query ? `/api/attractions/?${query}` : '/api/attractions/';
     try {
         const response = await fetch(url);
-
         if (!response.ok) {
             throw new Error(`HTTP ${response.status}`);
         }
-        const data = await response.json();
 
-        // 更新景点列表
-        attractions.value = data.items || [];
-        appliedQuery.value = query; // 保存本次成功查询的参数
+        const result = await response.json(); // 获取后端返回的数据
+        let items = result.items;
+        if (!items) {
+            items = [];
+        }
 
-        // 如果筛选后景点不存在，清除原来的选择
-        if (!attractions.value.some((place) => place.id === selectedId.value)) {
-            selectedId.value = null;
+        attractions.value = items;  // 更新当前景点列表
+
+        // 如果没有搜索条件，更新完整景点目录
+        if (query === '') {
+            allAttractions.value = items;
+        }
+        appliedQuery.value = query; // 保存当前搜索条件
+
+        // 检查之前选中的景点是否还在列表中
+        if (selectedId.value !== null) {
+            let found = false;
+
+            for (const place of items) {
+                if (place.id === selectedId.value) {
+                    found = true;
+                    break;
+                }
+            }
+
+            // 如果找不到之前选中的景点，就取消选择
+            if (!found) {
+                selectedId.value = null;
+            }
         }
     } catch (err) {
         error.value = err.message || '获取景点失败';
+        console.error(err);
     } finally {
         loading.value = false;
     }
+}
+
+// 获取完整景点目录
+function loadAllAttractions() {
+    const params = new URLSearchParams();
+
+    return fetchAttractions(params);
+}
+
+// 根据当前搜索条件获取景点
+function loadAttractions() {
+    const params = buildAttractionParams();
+
+    return fetchAttractions(params);
 }
 
 // 重置筛选
@@ -219,7 +263,6 @@ async function loadAccount() {
 // 页面加载后获取数据
 onMounted(() => {
     loadAllAttractions();
-    loadAttractions();
     accountReady.value = loadAccount();
 });
 </script>
@@ -540,13 +583,6 @@ onMounted(() => {
                     >
                 </el-descriptions>
                 <el-space wrap>
-                    <el-link
-                        v-if="detailPlace.source_url"
-                        :href="detailPlace.source_url"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        >查看资料来源 ↗</el-link
-                    >
                     <el-link
                         :href="googleMapsUrl(detailPlace)"
                         target="_blank"
