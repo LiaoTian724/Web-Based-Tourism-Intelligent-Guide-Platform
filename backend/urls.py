@@ -5,7 +5,7 @@ from .forms import LoginForm
 
 urlpatterns = [
     path("api/healthz/", views.healthz, name="healthz"),
-        path("api/today/", today.today, name="today"),
+    path("api/today/", today.today, name="today"),
 
 
     path("api/attractions/export/", views.export_attractions, name="export-attractions"),

@@ -12,9 +12,13 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    regions: {
+        type: Array,
+        default: () => [],
+    },
 });
 
-const emit = defineEmits(['navigate', 'open-place', 'explore-theme']);
+const emit = defineEmits(['navigate', 'open-place', 'explore-theme', 'explore-region']);
 const selectedTour = ref(null);
 
 // 根据图片编号查找已有景点照片
@@ -88,6 +92,22 @@ const themeCards = computed(() => {
 
     return result;
 });
+
+// 根据区域统计景点数量，并寻找代表图片
+const regionCards = computed(() =>
+    props.regions
+        .filter((item) => item.value)
+        .map((item) => {
+            const places = props.attractions.filter((place) => place.region === item.value);
+            const featuredPlace = places.find((place) => place.image_url);
+
+            return {
+                ...item,
+                count: places.length,
+                image_url: featuredPlace?.image_url || '',
+            };
+        }),
+);
 </script>
 
 <template>
@@ -146,6 +166,46 @@ const themeCards = computed(() => {
             </el-row>
         </section>
 
+        <!-- 区域探索 -->
+        <section class="page-section">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">EXPLORE BY AREA</p>
+                    <h2>区域探索</h2>
+                </div>
+
+                <el-text type="info"> 探索澳门三个主要区域 </el-text>
+            </div>
+
+            <el-row :gutter="20" class="card-row">
+                <el-col v-for="item in regionCards" :key="item.value" :xs="24" :sm="12" :lg="8">
+                    <el-card class="content-card" shadow="hover">
+                        <el-image
+                            v-if="item.image_url"
+                            :src="item.image_url"
+                            :alt="item.label"
+                            fit="cover"
+                            loading="lazy"
+                            class="card-image"
+                        />
+
+                        <div v-else class="image-placeholder card-image">暂无图片</div>
+                        <h3>{{ item.label }}</h3>
+                        <p class="summary">{{ item.description }}</p>
+                        <el-text type="info" size="small"> {{ item.count }} 个景点 </el-text>
+
+                        <el-button
+                            type="primary"
+                            :disabled="item.count === 0"
+                            @click="emit('explore-region', item.value)"
+                        >
+                            浏览区域
+                        </el-button>
+                    </el-card>
+                </el-col>
+            </el-row>
+        </section>
+
         <!-- 主题路线 -->
         <section class="page-section">
             <div class="section-heading">
@@ -176,7 +236,6 @@ const themeCards = computed(() => {
                     </el-card>
                 </el-col>
             </el-row>
-            
         </section>
     </section>
 

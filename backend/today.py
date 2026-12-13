@@ -1,5 +1,4 @@
-"""澳门今日出行数据接口：实时天气与官方出行信息。"""
-
+# 澳门今日天气数据接口。
 from datetime import datetime
 from math import isfinite
 from urllib.error import URLError

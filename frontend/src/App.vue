@@ -37,9 +37,21 @@ const error = ref('');
 // 区域选项
 const regions = [
     { value: '', label: '全部区域' },
-    { value: 'peninsula', label: '澳门半岛' },
-    { value: 'taipa', label: '氹仔' },
-    { value: 'coloane', label: '路环' },
+    {
+        value: 'peninsula',
+        label: '澳门半岛',
+        description: '探索澳门历史城区、世界遗产与传统街巷。',
+    },
+    {
+        value: 'taipa',
+        label: '氹仔',
+        description: '漫步旧城街巷，感受葡式建筑与本地生活。',
+    },
+    {
+        value: 'coloane',
+        label: '路环',
+        description: '探索海滨村落、自然景观与悠闲的岛屿生活。',
+    },
 ];
 
 // 分类选项
@@ -89,7 +101,6 @@ function openAttractionDetails(place) {
 // Google Maps 导航
 function googleMapsUrl(place) {
     // 优先使用景点名称搜索
-    // 优先使用景点名称
     let query = '';
 
     if (place.name && place.name.trim() !== '') {
@@ -170,7 +181,7 @@ async function fetchAttractions(params = new URLSearchParams()) {
             items = [];
         }
 
-        attractions.value = items;  // 更新当前景点列表
+        attractions.value = items; // 更新当前景点列表
 
         // 如果没有搜索条件，更新完整景点目录
         if (query === '') {
@@ -226,10 +237,10 @@ function resetFilters() {
     loadAttractions();
 }
 
-// 从首页主题卡片进入对应的景点筛选结果
-function exploreTheme(selectedTheme) {
+// 首页进入景点探索
+function exploreAttractions({ region: selectedRegion = '', theme: selectedTheme = '' } = {}) {
     keyword.value = '';
-    region.value = '';
+    region.value = selectedRegion;
     category.value = '';
     theme.value = selectedTheme;
     lessKnownOnly.value = false;
@@ -238,6 +249,16 @@ function exploreTheme(selectedTheme) {
     activePage.value = 'attractions';
 
     loadAttractions();
+}
+
+// 从主题卡片进入
+function exploreTheme(selectedTheme) {
+    exploreAttractions({ theme: selectedTheme });
+}
+
+// 从区域卡片进入
+function exploreRegion(selectedRegion) {
+    exploreAttractions({ region: selectedRegion });
 }
 
 // 获取当前登录用户
@@ -337,9 +358,11 @@ onMounted(() => {
                 v-if="activePage === 'home'"
                 :attractions="allAttractions"
                 :themes="themes"
+                :regions="regions"
                 @navigate="activePage = $event"
                 @open-place="openAttractionDetails"
                 @explore-theme="exploreTheme"
+                @explore-region="exploreRegion"
             />
             <template v-else-if="activePage === 'attractions'">
                 <el-card shadow="never">
