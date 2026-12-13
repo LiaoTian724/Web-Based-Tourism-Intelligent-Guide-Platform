@@ -158,7 +158,7 @@ const regionCards = computed(() =>
                         <div v-else class="image-placeholder card-image">暂无图片</div>
                         <h3>{{ item.label }}</h3>
                         <p class="summary">{{ item.count }} 个相关景点</p>
-                        <el-button type="primary" @click="emit('explore-theme', item.value)">
+                        <el-button type="primary" :disabled="item.count === 0" @click="emit('explore-theme', item.value)">
                             浏览景点
                         </el-button>
                     </el-card>
