@@ -231,218 +231,15 @@ p {
     }
 }
 
-
-
-
-/* My Bookmarks */
-.bookmark-masthead {
-    display: grid;
-    grid-template-columns: 1fr;
-    min-height: 220px;
-    margin-bottom: 22px;
-    overflow: hidden;
-    border-radius: 16px;
-    background: linear-gradient(118deg, #103c39, #174b43);
-    color: white;
-}
-
-.bookmark-masthead.has-photo {
-    grid-template-columns: 1.15fr 0.85fr;
-}
-
-.bookmark-masthead-copy {
-    align-self: center;
-    padding: 30px 36px;
-}
-
-.bookmark-masthead .eyebrow {
-    color: var(--gold);
-}
-
-.bookmark-masthead h1 {
-    margin: 12px 0;
-    font-family: Georgia, 'Songti SC', serif;
-    font-size: clamp(2.1rem, 4vw, 3.4rem);
-    line-height: 1.15;
-}
-
-.bookmark-masthead-copy > p:not(.eyebrow) {
-    color: #e2eee7;
-    font-size: 14px;
-}
-
-.bookmark-masthead-photo {
-    position: relative;
-    min-height: 220px;
-    overflow: hidden;
-}
-
-.bookmark-masthead-photo img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-.bookmark-toolbar {
-    margin-bottom: 20px;
-    border-radius: 13px;
-}
-
-.bookmark-toolbar .el-card__body {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 14px;
-}
-
-.bookmark-toolbar .el-input {
-    flex: 1;
-    min-width: min(100%, 250px);
-}
-
-.bookmark-card {
-    height: 100%;
-    overflow: hidden;
-    border-color: var(--line);
-    border-radius: 13px;
-}
-
-.bookmark-card .el-card__body {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    padding: 0;
-}
-
-.bookmark-cover {
-    position: relative;
-    display: block;
-    width: 100%;
-    aspect-ratio: 5 / 2;
-    padding: 0;
-    overflow: hidden;
-    border: 0;
-    background: #e7eee5;
-    cursor: pointer;
-}
-
-.bookmark-cover img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-.bookmark-kind {
-    position: absolute;
-    left: 10px;
-    bottom: 10px;
-    padding: 4px 9px;
-    border-radius: 18px;
-    background: #102e2be8;
-    color: white;
-    font-size: 12px;
-}
-
-.bookmark-card-body {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    padding: 14px 16px 16px;
-}
-
-.bookmark-card-body h3 {
-    margin: 5px 0;
-}
-
-.bookmark-title {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--ink);
-    font: inherit;
-    font-weight: 750;
-    text-align: left;
-    cursor: pointer;
-}
-
-.bookmark-metadata {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 12px;
-    margin: 8px 0;
-    color: #365e4c;
-    font-size: 12px;
-}
-
-.bookmark-card-body .summary {
-    flex: 1;
-    color: var(--muted);
-    font-size: 14px;
-}
-
-.bookmark-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 12px;
-}
-
-.bookmark-detail-image,
-.bookmark-detail-placeholder {
-    display: block;
-    width: 100%;
-    height: 230px;
-    border-radius: 10px;
-}
-
-.bookmark-detail-image {
-    object-fit: cover;
-}
-
-.bookmark-detail-placeholder {
-    display: grid;
-    place-items: center;
-    background: #deebe1;
-    color: var(--teal);
-    font-size: 2rem;
-}
-
-.bookmark-detail-body {
-    padding-top: 16px;
-}
-
-.bookmark-detail-body > p {
-    margin: 12px 0;
-}
-
-@media (max-width: 650px) {
-    .bookmark-masthead.has-photo {
-        grid-template-columns: 1fr;
-    }
-
-    .bookmark-masthead-copy {
-        padding: 22px;
-    }
-
-    .bookmark-masthead-photo {
-        min-height: 120px;
-    }
-
-    .bookmark-actions .el-button {
-        flex: 1;
-    }
-}
-
-/* 首页、景点探索和美食文创共用的页头与页边距 */
-.el-container:has(:is(.home-page, .attraction-page, .local-listings-page)) {
+/* 首页、景点探索、美食文创和收藏共用的页头与页边距 */
+.el-container:has(:is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) {
     --home-gutter: max(32px, calc((100% - 1216px) / 2));
 }
-.site-main:has(> :is(.home-page, .attraction-page, .local-listings-page)) {
+.site-main:has(> :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) {
     width: 100%;
     padding: 0 var(--home-gutter);
 }
-.site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page)) {
+.site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) {
     min-height: 77px;
     padding: 10px var(--home-gutter);
     background: var(--white);
@@ -836,15 +633,15 @@ p {
     .home-rail {
         --columns: 3;
     }
-    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page)) .site-nav {
+    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) .site-nav {
         gap: 2px;
     }
-    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page)) .site-nav .el-menu-item {
+    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) .site-nav .el-menu-item {
         padding-inline: 8px;
     }
 }
 @media (max-width: 900px) {
-    .el-container:has(:is(.home-page, .attraction-page, .local-listings-page)) {
+    .el-container:has(:is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) {
         --home-gutter: 18px;
     }
     .home-intro {
@@ -858,16 +655,16 @@ p {
     .today-panel {
         margin: 0 16px 16px;
     }
-    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page)) .site-nav {
+    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) .site-nav {
         order: 1;
         width: 100%;
     }
 }
 @media (max-width: 650px) {
-    .el-container:has(:is(.home-page, .attraction-page, .local-listings-page)) {
+    .el-container:has(:is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) {
         --home-gutter: 13px;
     }
-    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page)) {
+    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) {
         gap: 8px;
 
         .site-nav {
@@ -913,7 +710,7 @@ p {
     }
 }
 @media (max-width: 350px) {
-    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page)) {
+    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) {
         .brand small {
             letter-spacing: normal;
         }
@@ -1300,11 +1097,11 @@ p {
     }
 }
 
-/* 美食与文创使用自己的动态页首。 */
-.site-main > .hero:has(+ .local-listings-page) {
+/* 美食与文创和我的收藏共用的页面、卡片与弹窗样式。 */
+.site-main > .hero:has(+ :is(.local-listings-page, .bookmark-page)) {
     display: none;
 }
-.local-listings-page {
+.local-listings-page, .bookmark-page {
     padding: 26px 0 36px;
     line-height: 1.55;
 
@@ -1326,7 +1123,7 @@ p {
         font-weight: 650;
     }
 }
-.local-listings-kicker {
+.local-listings-kicker, .bookmark-kicker {
     color: #366b58;
     font-size: .72rem;
     font-weight: 800;
@@ -1340,11 +1137,11 @@ p {
     background: linear-gradient(118deg, #4a291c, #77422c);
     color: white;
 }
-.local-listings-intro {
+.local-listings-intro, .bookmark-intro {
     align-self: center;
     padding: 24px 34px 29px;
 
-    .local-listings-kicker {
+    .local-listings-kicker, .bookmark-kicker {
         color: #fff0c6;
         letter-spacing: .15em;
     }
@@ -1363,7 +1160,7 @@ p {
         font-weight: 700;
     }
 }
-.local-listings-photo {
+.local-listings-photo, .bookmark-photo {
     position: relative;
     min-height: 180px;
 
@@ -1379,7 +1176,7 @@ p {
         background: linear-gradient(90deg, #77422c, transparent 29%);
     }
 }
-.local-listings-toolbar, .local-listings-card {
+.local-listings-toolbar, .local-listings-card, .bookmark-toolbar, .bookmark-card {
     background: var(--white);
     border: 1px solid var(--line);
     border-radius: 13px;
@@ -1398,7 +1195,7 @@ p {
     gap: 8px;
     flex-wrap: wrap;
 }
-.local-listings-switch {
+.local-listings-switch, .bookmark-toolbar {
     .el-radio-group {
         gap: 7px;
     }
@@ -1492,18 +1289,18 @@ p {
     font-size: .84rem;
     margin-bottom: 12px;
 }
-.local-listings-grid {
+.local-listings-grid, .bookmark-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
 }
-.local-listings-card {
+.local-listings-card, .bookmark-card {
     display: flex;
     flex-direction: column;
     padding: 13px;
     overflow-wrap: anywhere;
 
-    .local-listings-kicker {
+    .local-listings-kicker, .bookmark-kicker {
         margin: 10px 0 2px;
     }
     h2 {
@@ -1511,7 +1308,7 @@ p {
         font-size: 1.15rem;
         line-height: 1.3;
     }
-    .local-listings-summary {
+    .local-listings-summary, .bookmark-summary {
         margin: 8px 0 14px;
         font-size: .88rem;
         color: var(--muted);
@@ -1521,7 +1318,7 @@ p {
         overflow: hidden;
     }
 }
-.local-listings-cover {
+.local-listings-cover, .bookmark-cover {
     position: relative;
     display: grid;
     place-items: center;
@@ -1541,7 +1338,7 @@ p {
         height: 100%;
     }
 }
-.local-listings-area {
+.local-listings-area, .bookmark-kind {
     position: absolute;
     left: 8px;
     bottom: 8px;
@@ -1551,13 +1348,13 @@ p {
     background: #18302ce8;
     font-size: .73rem;
 }
-.local-listings-meta, .local-listings-actions {
+.local-listings-meta, .local-listings-actions, .bookmark-meta, .bookmark-actions {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 6px 10px;
 }
-.local-listings-meta {
+.local-listings-meta, .bookmark-meta {
     font-size: .8rem;
     color: #365e4c;
 
@@ -1565,7 +1362,7 @@ p {
         color: #896121;
     }
 }
-.local-listings-actions {
+.local-listings-actions, .bookmark-actions {
     margin-top: auto;
     gap: 8px;
 
@@ -1581,17 +1378,17 @@ p {
     }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .local-listings-card {
+    .local-listings-card, .bookmark-card {
         transition: transform .18s ease, box-shadow .18s ease;
     }
-    .local-listings-card:hover {
+    .local-listings-card:hover, .bookmark-card:hover {
         transform: translateY(-4px);
         box-shadow: 0 9px 18px #25383029;
     }
 }
 
 /* 详情与评价 */
-.local-listings-dialog.el-dialog {
+.local-listings-dialog.el-dialog, .bookmark-dialog.el-dialog {
     display: flex;
     flex-direction: column;
     padding: 0;
@@ -1615,7 +1412,7 @@ p {
         padding: 16px 20px 22px;
         scroll-padding-top: 14px;
     }
-    .local-listings-detail-image {
+    .local-listings-detail-image, .bookmark-detail-image {
         display: block;
         width: 100%;
         height: clamp(130px, 27vh, 235px);
@@ -1629,7 +1426,7 @@ p {
         margin: 18px 0;
     }
 }
-.local-listings-facts {
+.local-listings-facts, .bookmark-facts {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -1685,7 +1482,7 @@ p {
     }
 }
 @media (max-width: 950px) {
-    .local-listings-grid {
+    .local-listings-grid, .bookmark-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .local-listings-themes {
@@ -1699,16 +1496,16 @@ p {
     }
 }
 @media (max-width: 650px) {
-    .local-listings-page {
+    .local-listings-page, .bookmark-page {
         padding-top: 15px;
     }
-    .local-listings-grid, .local-listings-masthead {
+    .local-listings-grid, .local-listings-masthead, .bookmark-grid {
         grid-template-columns: minmax(0, 1fr);
     }
-    .local-listings-intro {
+    .local-listings-intro, .bookmark-intro {
         padding: 17px;
     }
-    .local-listings-photo {
+    .local-listings-photo, .bookmark-photo {
         min-height: 112px;
 
         &::after {
@@ -1746,7 +1543,150 @@ p {
     .local-listings-actions .el-button {
         padding-inline: 9px;
     }
-    .local-listings-dialog.el-dialog .el-dialog__body {
+    .local-listings-dialog.el-dialog .el-dialog__body, .bookmark-dialog.el-dialog .el-dialog__body {
         padding: 12px 14px 18px;
+    }
+}
+
+/* 我的收藏 */
+.bookmark-masthead {
+    display: grid;
+    border-radius: 16px;
+    overflow: hidden;
+    color: white;
+    background: linear-gradient(118deg, var(--teal), #174b43 60%, #1c564b);
+}
+.bookmark-masthead.has-photo {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+.bookmark-photo::after {
+    background: linear-gradient(90deg, #174b43, transparent 29%);
+}
+.bookmark-count {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 8px;
+}
+.bookmark-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+    padding: 16px 18px;
+    margin: 18px 0 16px;
+
+    .el-input {
+        flex: 1 1 260px;
+        min-width: 0;
+        --el-input-height: 40px;
+        --el-input-border-radius: 8px;
+    }
+    .el-input__prefix {
+        font-size: 1.4rem;
+        color: var(--green);
+    }
+}
+.bookmark-state {
+    margin-top: 18px;
+    padding: 36px 20px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--white);
+    text-align: center;
+    color: var(--muted);
+
+    .el-empty__description p {
+        color: var(--muted);
+    }
+    .el-skeleton {
+        max-width: 520px;
+        margin: 0 auto 16px;
+    }
+    .el-alert {
+        max-width: 440px;
+        margin: 0 auto 16px;
+        text-align: left;
+    }
+    a {
+        text-decoration: none;
+    }
+}
+.bookmark-error {
+    margin-bottom: 14px;
+}
+.bookmark-grid {
+    grid-auto-rows: 1fr;
+}
+.bookmark-title {
+    padding: 0;
+    border: none;
+    background: none;
+    text-align: left;
+    color: var(--ink);
+    font: inherit;
+    overflow-wrap: anywhere;
+}
+.bookmark-title:hover {
+    color: var(--green);
+}
+.bookmark-placeholder {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    background: #deebe1;
+    color: var(--teal);
+    font: 700 1.6rem Georgia, 'Songti SC', serif;
+}
+.bookmark-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    .el-tag {
+        max-width: 100%;
+        height: auto;
+        padding-block: 4px;
+        line-height: 1.4;
+        white-space: normal;
+    }
+}
+.bookmark-dialog .bookmark-actions {
+    justify-content: space-between;
+}
+@media (max-width: 780px) {
+    .bookmark-toolbar {
+        justify-content: space-between;
+        gap: 10px;
+        padding: 12px;
+
+        .el-input {
+            flex-basis: 100%;
+        }
+        .el-radio-button .el-radio-button__inner {
+            padding-inline: 10px;
+        }
+    }
+}
+@media (max-width: 650px) {
+    .bookmark-masthead.has-photo {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .bookmark-photo::after {
+        background: linear-gradient(180deg, #174b43, transparent 37%);
+    }
+    .bookmark-grid {
+        grid-auto-rows: auto;
+    }
+    .bookmark-count {
+        column-gap: 5px;
+
+        span {
+            font-size: .74rem;
+            padding-inline: 7px;
+        }
+    }
+    .bookmark-card .bookmark-actions .el-button {
+        flex: 1;
     }
 }
