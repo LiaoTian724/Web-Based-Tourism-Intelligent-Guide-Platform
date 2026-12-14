@@ -131,145 +131,146 @@ async function generatePlan(save = false) {
 </script>
 
 <template>
-    <section>
-        <el-row :gutter="20">
-            <el-col :xs="24" :md="12" class="section-bottom">
-                <el-card shadow="never">
-                    <template #header><h2>设置你的行程</h2></template>
-                    <el-form
-                        label-position="top"
-                        :disabled="loading"
-                        @submit.prevent="generatePlan(false)"
-                    >
-                        <el-form-item label="感兴趣的景点类型">
-                            <el-checkbox-group v-model="interests">
-                                <el-checkbox
-                                    v-for="item in interestOptions"
-                                    :key="item.value"
-                                    :value="item.value"
-                                    >{{ item.label }}</el-checkbox
-                                >
-                            </el-checkbox-group>
-                        </el-form-item>
-                        <el-form-item label="可用时间（分钟）">
-                            <el-input-number
-                                v-model="budgetMinutes"
-                                :min="30"
-                                :max="480"
-                                :precision="0"
-                                :value-on-clear="180"
-                            />
-                        </el-form-item>
-                        <el-button type="primary" native-type="submit" :loading="loading"
-                            >生成行程</el-button
-                        >
-                        <p class="muted">
-                            系统根据兴趣、停留时间和预计步行时间生成路线，最多安排四个景点。
-                        </p>
-                    </el-form>
-                </el-card>
-            </el-col>
-            <el-col :xs="24" :md="12" class="section-bottom">
-                <el-card v-loading="loading" shadow="never">
-                    <template #header><h2>行程建议</h2></template>
-                    <el-alert
-                        v-if="message"
-                        :title="message"
-                        type="success"
-                        :closable="false"
-                        show-icon
-                    />
-                    <el-alert
-                        v-if="error"
-                        :title="error"
-                        type="error"
-                        :closable="false"
-                        show-icon
-                    />
-                    <template v-else-if="trip?.stops.length">
-                        <p>
-                            预计总时间：<strong>{{ trip.total_minutes }} 分钟</strong>
-                        </p>
-                        <p class="muted">步行时间根据景点直线距离估算，不代表实际道路导航时间。</p>
-                        <el-timeline>
-                            <el-timeline-item
-                                v-for="(stop, index) in trip.stops"
-                                :key="stop.id"
-                                :timestamp="
-                                    index === 0 ? '行程起点' : `预计步行 ${stop.walk_minutes} 分钟`
-                                "
-                                placement="top"
+    <section class="planner-page">
+        <div class="planner-layout">
+            <section class="planner-config" aria-labelledby="planner-config-title">
+                <p class="planner-kicker">01 / PREFERENCES</p>
+                <h2 id="planner-config-title">设置你的行程</h2>
+                <el-form
+                    label-position="top"
+                    :disabled="loading"
+                    @submit.prevent="generatePlan(false)"
+                >
+                    <el-form-item label="感兴趣的景点类型（可多选）">
+                        <el-checkbox-group v-model="interests" class="planner-interests">
+                            <el-checkbox
+                                v-for="item in interestOptions"
+                                :key="item.value"
+                                :value="item.value"
                             >
-                                <strong>{{ index + 1 }}. {{ stop.name }}</strong>
-                                <p>建议停留 {{ stop.visit_minutes }} 分钟</p>
-                            </el-timeline-item>
-                        </el-timeline>
-                        <el-space wrap>
-                            <el-link
-                                v-if="trip.navigation_url"
-                                :href="trip.navigation_url"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                >在 Google Maps 中查看路线</el-link
-                            >
-                            <el-link
-                                v-if="account && !account.authenticated"
-                                href="/accounts/login/?next=/"
-                                >登录后保存行程</el-link
-                            >
-                            <el-button
-                                v-else-if="account?.authenticated && !trip.id"
-                                type="primary"
-                                :loading="loading"
-                                @click="generatePlan(true)"
-                                >保存行程</el-button
-                            >
-                            <el-link
-                                v-else-if="account?.authenticated && trip.id"
-                                :href="`/api/itineraries/${trip.id}/export/`"
-                                type="primary"
-                                >下载 Markdown</el-link
-                            >
-                        </el-space>
-                    </template>
-                    <el-empty
-                        v-else
-                        :description="
-                            trip
-                                ? '当前时间预算无法安排景点，请增加可用时间。'
-                                : '选择兴趣和可用时间后，点击生成行程。'
-                        "
-                        :image-size="80"
-                    />
-                </el-card>
-            </el-col>
-        </el-row>
-        <el-card v-if="account?.authenticated" shadow="never">
-            <template #header><h2>我的行程</h2></template>
-            <el-alert
-                v-if="savedError"
-                :title="savedError"
-                type="error"
-                :closable="false"
-                show-icon
-            >
+                                {{ item.label }}
+                            </el-checkbox>
+                        </el-checkbox-group>
+                    </el-form-item>
+                    <el-form-item label="可用时间（分钟）">
+                        <el-input-number
+                            v-model="budgetMinutes"
+                            :min="30"
+                            :max="480"
+                            :precision="0"
+                            :value-on-clear="180"
+                        />
+                        <span class="planner-range">30–480 分钟</span>
+                    </el-form-item>
+                    <p class="planner-note">根据兴趣、停留时间和预计步行时间，最多安排四个景点。</p>
+                    <el-button type="primary" native-type="submit" :loading="loading && !trip">
+                        {{ loading && !trip ? '正在生成行程' : '生成行程' }}
+                    </el-button>
+                </el-form>
+            </section>
+
+            <section class="planner-result" aria-labelledby="planner-result-title" :aria-busy="loading">
+                <header class="planner-heading">
+                    <div>
+                        <p class="planner-kicker">02 / WALKING ROUTE</p>
+                        <h2 id="planner-result-title">行程建议</h2>
+                    </div>
+                    <div v-if="!error && trip?.stops.length" class="planner-duration">
+                        预计总时间 <strong>{{ trip.total_minutes }}</strong> 分钟
+                    </div>
+                </header>
+                <el-alert v-if="message" :title="message" type="success" :closable="false" show-icon />
+                <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
+                <div v-else-if="loading && !trip" class="planner-progress" role="status">
+                    <el-skeleton :rows="4" animated />
+                    <p>正在安排行程和停留时间…</p>
+                </div>
+                <template v-else-if="trip?.stops.length">
+                    <ol class="planner-stops">
+                        <li v-for="(stop, index) in trip.stops" :key="stop.id" class="planner-stop">
+                            <span class="planner-number" aria-hidden="true">{{ index + 1 }}</span>
+                            <div>
+                                <span v-if="index === 0" class="planner-start">行程起点</span>
+                                <span v-else class="planner-walk">预计步行 {{ stop.walk_minutes }} 分钟</span>
+                                <h3>{{ stop.name }}</h3>
+                            </div>
+                            <span class="planner-visit">建议停留 {{ stop.visit_minutes }} 分钟</span>
+                        </li>
+                    </ol>
+                    <p class="planner-note">步行时间根据景点直线距离估算，不代表实际道路导航时间。</p>
+                    <div class="planner-actions">
+                        <el-link
+                            v-if="trip.navigation_url"
+                            :href="trip.navigation_url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            type="primary"
+                        >在 Google Maps 中查看路线 ↗</el-link>
+                        <el-link
+                            v-if="account && !account.authenticated"
+                            href="/accounts/login/?next=/"
+                            type="primary"
+                        >登录后保存行程</el-link>
+                        <el-button
+                            v-else-if="account?.authenticated && !trip.id"
+                            type="primary"
+                            :loading="loading"
+                            @click="generatePlan(true)"
+                        >{{ loading ? '正在保存行程' : '保存行程' }}</el-button>
+                        <el-link
+                            v-else-if="account?.authenticated && trip.id"
+                            :href="`/api/itineraries/${trip.id}/export/`"
+                            type="primary"
+                        >下载 Markdown ↓</el-link>
+                    </div>
+                </template>
+                <div v-else class="planner-empty" role="status">
+                    <svg viewBox="0 0 216 92" aria-hidden="true" fill="none" stroke="currentColor">
+                        <path d="M28 68H93C137 68 152 39 114 39H91C53 39 65 16 100 16H184"
+                              stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round" />
+                        <circle cx="28" cy="68" r="6" fill="var(--gold)" stroke-width="2" />
+                        <circle cx="184" cy="16" r="6" fill="var(--green)" stroke-width="2" />
+                        <circle cx="184" cy="16" r="12" opacity=".3" />
+                        <path d="M15 51V35L28 24L41 35V51H15ZM24 51V41A4 4 0 0 1 32 41V51M28 24V17M24 20H32"
+                              stroke-width="2" stroke-linejoin="round" />
+                        <path d="M165 72H203M173 72L178 50H190L195 72M175 50H193M179 50V40H189V50M176 40L184 33L192 40Z"
+                              stroke-width="2" stroke-linejoin="round" />
+                    </svg>
+                    <h3>{{ trip ? '当前时间预算无法安排景点' : '从你感兴趣的地方出发' }}</h3>
+                    <p>{{ trip ? '请增加可用时间，再试一次。' : '选择兴趣和可用时间，点击「生成行程」查看路线。' }}</p>
+                </div>
+            </section>
+        </div>
+
+        <section v-if="account?.authenticated" class="planner-history" aria-labelledby="planner-history-title">
+            <header class="planner-heading">
+                <div>
+                    <p class="planner-kicker">SAVED WALKS</p>
+                    <h2 id="planner-history-title">我的行程</h2>
+                </div>
+                <span v-if="loading && message" class="planner-note" role="status">正在更新已保存的行程…</span>
+            </header>
+            <el-alert v-if="savedError" :title="savedError" type="error" :closable="false" show-icon>
                 <el-button @click="loadSavedTrips">重试</el-button>
             </el-alert>
-            <template v-else-if="savedTrips.length">
-                <div v-for="item in savedTrips" :key="item.id">
-                    <strong>{{
-                        item.stops
-                            .map((stop) => stop.name + (stop.enabled ? '' : '（已下架）'))
-                            .join(' → ')
-                    }}</strong>
-                    <p>{{ item.total_minutes }} 分钟</p>
-                    <el-link :href="`/api/itineraries/${item.id}/export/`" type="primary"
-                        >导出</el-link
-                    >
-                    <el-divider />
-                </div>
-            </template>
-            <el-empty v-else description="还没有保存的行程。" :image-size="80" />
-        </el-card>
+            <div v-else-if="savedTrips.length" class="planner-history-list">
+                <article v-for="item in savedTrips" :key="item.id" class="planner-history-card">
+                    <ol class="planner-sequence">
+                        <li v-for="(stop, index) in item.stops" :key="index">
+                            <span v-if="index" aria-hidden="true">→</span>
+                            {{ stop.name || '景点已移除' }}
+                            <small v-if="!stop.enabled && stop.name">已下架</small>
+                        </li>
+                    </ol>
+                    <span class="planner-visit">预计 {{ item.total_minutes }} 分钟</span>
+                    <el-link :href="`/api/itineraries/${item.id}/export/`" type="primary">
+                        导出 Markdown ↓
+                    </el-link>
+                </article>
+            </div>
+            <p v-else-if="!loading || !message" class="planner-history-empty" role="status">
+                生成路线后，点击「保存行程」即可在这里查看和导出。
+            </p>
+        </section>
     </section>
 </template>

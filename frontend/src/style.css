@@ -231,15 +231,15 @@ p {
     }
 }
 
-/* 首页、景点探索、美食文创和收藏共用的页头与页边距 */
-.el-container:has(:is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) {
+/* 各主页面共用的页头与页边距 */
+.el-container:has(:is(.home-page, .attraction-page, .local-listings-page, .bookmark-page, .planner-page)) {
     --home-gutter: max(32px, calc((100% - 1216px) / 2));
 }
-.site-main:has(> :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) {
+.site-main:has(> :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page, .planner-page)) {
     width: 100%;
     padding: 0 var(--home-gutter);
 }
-.site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) {
+.site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page, .planner-page)) {
     min-height: 77px;
     padding: 10px var(--home-gutter);
     background: var(--white);
@@ -633,15 +633,15 @@ p {
     .home-rail {
         --columns: 3;
     }
-    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) .site-nav {
+    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page, .planner-page)) .site-nav {
         gap: 2px;
     }
-    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) .site-nav .el-menu-item {
+    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page, .planner-page)) .site-nav .el-menu-item {
         padding-inline: 8px;
     }
 }
 @media (max-width: 900px) {
-    .el-container:has(:is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) {
+    .el-container:has(:is(.home-page, .attraction-page, .local-listings-page, .bookmark-page, .planner-page)) {
         --home-gutter: 18px;
     }
     .home-intro {
@@ -655,16 +655,16 @@ p {
     .today-panel {
         margin: 0 16px 16px;
     }
-    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) .site-nav {
+    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page, .planner-page)) .site-nav {
         order: 1;
         width: 100%;
     }
 }
 @media (max-width: 650px) {
-    .el-container:has(:is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) {
+    .el-container:has(:is(.home-page, .attraction-page, .local-listings-page, .bookmark-page, .planner-page)) {
         --home-gutter: 13px;
     }
-    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) {
+    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page, .planner-page)) {
         gap: 8px;
 
         .site-nav {
@@ -710,7 +710,7 @@ p {
     }
 }
 @media (max-width: 350px) {
-    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page)) {
+    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page, .bookmark-page, .planner-page)) {
         .brand small {
             letter-spacing: normal;
         }
@@ -1688,5 +1688,353 @@ p {
     }
     .bookmark-card .bookmark-actions .el-button {
         flex: 1;
+    }
+}
+
+/* 仅为行程规划页调整 App.vue 提供的页首 */
+.site-main > .hero:has(+ .planner-page) {
+    margin: 26px 0 20px;
+    padding: 30px 34px;
+    border-radius: 16px;
+    background:
+        repeating-radial-gradient(ellipse at 95% 120%, transparent 0 30px, #ffffff0a 31px 32px, transparent 33px 52px),
+        linear-gradient(118deg, var(--teal), #174b43 60%, #1c564b);
+    color: white;
+
+    .eyebrow {
+        margin: 0;
+        color: var(--gold);
+        font-size: .72rem;
+        font-weight: 800;
+    }
+    h1 {
+        margin: 12px 0 9px;
+        font: 700 clamp(2rem, 4.4vw, 3.5rem)/1.18 Georgia, 'Songti SC', STSong, serif;
+        text-wrap: balance;
+    }
+    p:last-child {
+        margin: 0;
+        font-size: 1rem;
+        color: #deebe5;
+        line-height: 1.55;
+    }
+}
+.planner-page {
+    padding-bottom: 36px;
+    line-height: 1.55;
+    --el-border-radius-base: 9px;
+
+    :is(h2, h3, p, ol) {
+        margin: 0;
+        line-height: inherit;
+    }
+    h2 {
+        margin-top: 4px;
+        font-size: 1.38rem;
+        line-height: 1.3;
+    }
+    h3 {
+        font-size: 1.05rem;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+    }
+    ol {
+        padding: 0;
+        list-style: none;
+    }
+    .el-link, .el-button {
+        font-weight: 650;
+    }
+    .el-link {
+        font-size: .85rem;
+        min-height: 36px;
+    }
+    .el-alert {
+        margin-top: 16px;
+    }
+}
+.planner-layout {
+    display: grid;
+    grid-template-columns: minmax(340px, .8fr) minmax(0, 1.2fr);
+    align-items: start;
+    gap: 20px;
+}
+.planner-config, .planner-result, .planner-history {
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 24px;
+}
+.planner-heading, .planner-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+}
+.planner-kicker {
+    color: #366b58;
+    font-size: .72rem;
+    font-weight: 800;
+    letter-spacing: .14em;
+}
+.planner-note, .planner-range, .planner-walk, .planner-start {
+    color: var(--muted);
+    font-size: .81rem;
+}
+.planner-config {
+    .el-form {
+        margin-top: 20px;
+    }
+    .el-form-item {
+        margin-bottom: 18px;
+    }
+    .el-form-item .el-form-item__label {
+        color: var(--ink);
+        font-weight: 650;
+        margin-bottom: 8px;
+    }
+    .el-input-number {
+        width: min(168px, 100%);
+        --el-component-size: 40px;
+    }
+    .el-form-item__content {
+        gap: 4px 12px;
+    }
+    .el-button {
+        margin-top: 14px;
+        width: 100%;
+        min-height: 44px;
+    }
+}
+.planner-interests {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    width: 100%;
+
+    .el-checkbox {
+        margin: 0;
+        min-width: 0;
+        min-height: 44px;
+        padding: 6px 12px;
+        border: 1px solid var(--line);
+        background: var(--paper);
+        border-radius: 9px;
+    }
+    .el-checkbox.is-checked {
+        background: #e8f2e9;
+        border-color: #8cb8a0;
+    }
+    .el-checkbox:focus-within {
+        outline: 2px solid var(--green);
+        outline-offset: 2px;
+    }
+    .el-checkbox__label {
+        white-space: normal;
+        font-weight: 600;
+        line-height: 1.35;
+    }
+}
+.planner-result {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+}
+.planner-empty, .planner-progress {
+    display: grid;
+    flex: 1;
+    justify-items: center;
+    align-content: center;
+    gap: 10px;
+    padding: 26px 0;
+    text-align: center;
+    color: var(--muted);
+    font-size: .88rem;
+
+    svg {
+        width: min(216px, 80%);
+        color: var(--green);
+        margin-bottom: 8px;
+    }
+    h3 {
+        color: var(--ink);
+    }
+}
+.planner-duration {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #edf4ef;
+    color: var(--green);
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-size: .83rem;
+    font-weight: 650;
+
+    strong {
+        font-size: 1.45rem;
+        font-variant-numeric: tabular-nums;
+    }
+}
+.planner-result .planner-stops {
+    margin: 20px 0 16px;
+}
+.planner-stop {
+    position: relative;
+    display: grid;
+    align-items: center;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: 12px;
+
+    &:not(:last-child) {
+        padding-bottom: 18px;
+    }
+    &:not(:last-child)::after {
+        content: '';
+        position: absolute;
+        top: 26px;
+        bottom: -16px;
+        left: 15px;
+        border-left: 2px dashed #b4ccbf;
+    }
+    h3 {
+        margin-top: 2px;
+    }
+    &:first-child .planner-number {
+        color: var(--teal);
+        background: var(--gold);
+    }
+}
+.planner-number {
+    display: grid;
+    place-items: center;
+    align-self: start;
+    position: relative;
+    z-index: 1;
+    margin-top: 7px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    font-weight: 750;
+    background: var(--green);
+    color: white;
+}
+.planner-start {
+    color: #895f1d;
+    font-weight: 700;
+}
+.planner-visit {
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--green);
+    white-space: nowrap;
+}
+.planner-actions {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+
+    .el-button {
+        height: 40px;
+        padding-inline: 20px;
+    }
+}
+.planner-history {
+    margin-top: 20px;
+}
+.planner-history-list {
+    display: grid;
+    gap: 10px;
+    margin-top: 16px;
+}
+.planner-history-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 10px 22px;
+    padding: 10px 16px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+.planner-sequence {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 8px;
+    font-size: .9rem;
+    font-weight: 650;
+
+    li {
+        overflow-wrap: anywhere;
+    }
+    span {
+        color: var(--muted);
+        margin-right: 4px;
+    }
+    small {
+        display: inline-block;
+        background: #ffedcc;
+        color: #79521b;
+        padding: 1px 6px;
+        border-radius: 5px;
+    }
+}
+.planner-history .planner-history-empty {
+    margin-top: 14px;
+    padding: 18px;
+    border-radius: 9px;
+    background: var(--paper);
+    color: var(--muted);
+    font-size: .88rem;
+}
+@media (max-width: 950px) {
+    .planner-layout {
+        gap: 14px;
+        grid-template-columns: minmax(300px, .9fr) minmax(0, 1.1fr);
+    }
+    .planner-config, .planner-result, .planner-history {
+        padding: 18px;
+    }
+    .planner-interests .el-checkbox {
+        padding: 6px 8px;
+    }
+    .planner-stop {
+        grid-template-columns: 32px minmax(0, 1fr);
+        gap: 2px 10px;
+    }
+    .planner-stop .planner-visit {
+        grid-column: 2;
+    }
+    .planner-history-card {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 4px 10px;
+    }
+    .planner-sequence {
+        grid-column: 1 / -1;
+    }
+}
+@media (max-width: 700px) {
+    .site-main > .hero:has(+ .planner-page) {
+        margin: 15px 0;
+        padding: 20px 18px;
+    }
+    .planner-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .planner-config, .planner-result, .planner-history {
+        padding: 15px;
+    }
+    .planner-interests .el-checkbox__label {
+        font-size: .83rem;
+    }
+    .planner-history-card {
+        padding: 10px;
+    }
+    .planner-history {
+        margin-top: 14px;
+    }
+    .planner-actions .el-button {
+        width: 100%;
     }
 }
