@@ -32,10 +32,12 @@ class AIQuotaError(GuideError):
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        """拒绝自动跟随重定向，避免将 Ark 请求中的认证信息发送到其他地址。"""
         return None
 
 
 def ark_answer(messages, max_tokens=650, *, timeout=35):
+    """将对话消息发送给 Ark，校验回复并返回最多 5000 个字符的正文。"""
     # 1. 构造请求数据
     payload = {
         "model": settings.ARK_MODEL_ID,
@@ -86,6 +88,7 @@ def ark_answer(messages, max_tokens=650, *, timeout=35):
 
 
 def guide_context():
+    """将已启用的景点、美食和文创资料与回答规则组合成导览的系统提示词。"""
     # 获取所有启用的景点
     places = [
         {
@@ -140,6 +143,7 @@ def guide_context():
 
 
 def ark_configured():
+    """检查 Ark 的密钥、服务地址和模型编号是否都已填写。"""
     return all(
         (getattr(settings, name, None) or "").strip()
         for name in ("ARK_API_KEY", "ARK_BASE_URL", "ARK_MODEL_ID")
@@ -147,6 +151,7 @@ def ark_configured():
 
 
 def reserve_ai(user, model, **fields):
+    """在事务中检查近期未完成的请求和过去 24 小时的共享额度，再创建导览或行程记录。"""
     # 两类请求共用额度。失败记录仍计入用量，但不再阻止下一次请求。
     try:
         with transaction.atomic():
@@ -181,6 +186,7 @@ def reserve_ai(user, model, **fields):
 
 
 def json_object(request):
+    """将请求体中的 JSON 对象解析为字典，解析失败或顶层不是对象时返回 None。"""
     try:
         data = json.loads(request.body)
     except (ValueError, RecursionError):
@@ -189,6 +195,7 @@ def json_object(request):
 
 
 def completed_exchanges(user, session):
+    """按时间从新到旧查询指定用户在该会话中已成功获得回复的问答。"""
     # NULL 表示处理中，空字符串表示失败。未分配会话的记录不参与上下文。
     if session is None:
         return GuideExchange.objects.none()
@@ -200,15 +207,18 @@ def completed_exchanges(user, session):
 
 
 def session_data(session):
+    """提取会话编号和标题，供前端显示和切换会话。"""
     return {"id": session.pk, "title": session.title}
 
 
 def user_sessions(user):
+    """只查询指定用户的导览会话，将最近更新的会话排在最前面。"""
     return GuideSession.objects.filter(user=user).order_by("-updated_at", "-pk")
 
 
 @transaction.atomic
 def create_session(user, title):
+    """在事务中检查用户的会话数量，未达到上限时按给定标题创建并返回会话。"""
     if user_sessions(user).count() >= SESSION_LIMIT:
         raise AIQuotaError("已达到 40 个会话的上限，请使用已有会话。")
     return GuideSession.objects.create(user=user, title=title)
@@ -216,6 +226,7 @@ def create_session(user, title):
 
 @require_http_methods(["GET", "POST"])
 def sessions(request):
+    """为登录用户处理会话请求：GET 返回最近的会话列表，POST 创建空白对话。"""
     if not request.user.is_authenticated:
         return JsonResponse({"error": "请登录后使用 AI 导览。"}, status=401)
 
@@ -241,6 +252,7 @@ def sessions(request):
 
 @require_http_methods(["GET", "POST"])
 def guide(request):
+    """核对会话归属后，按时间顺序返回最近的问答，或结合历史向 Ark 提问并保存回复。"""
     user = request.user
     if not user.is_authenticated:
         return JsonResponse({"error": "请登录后使用 AI 导览。"}, status=401)

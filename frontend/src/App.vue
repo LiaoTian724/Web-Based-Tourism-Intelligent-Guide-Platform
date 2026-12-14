@@ -4,6 +4,7 @@ import AttractionMap from './components/AttractionMap.vue';
 import LocalListings from './components/LocalListings.vue';
 import MyBookmarks from './components/MyBookmarks.vue';
 import ItineraryPlanner from './components/ItineraryPlanner.vue';
+import GuidePanel from './components/GuidePanel.vue';
 import HomePage from './components/HomePage.vue';
 import { recordDetailView } from './utils/interactions.js';
 
@@ -88,17 +89,19 @@ const attractionMasthead = computed(() => {
 const mapArea = ref(null);
 const resultList = ref(null);
 
-// 从首页下方的主题和地区入口进入时显示页首。
+// 从首页的主题或地区入口进入景点探索，以及切换到 AI 智能导览时，都从页首开始显示。
 watch(activePage, (page) => {
-    if (page === 'attractions') window.scrollTo(0, 0);
+    if (page === 'attractions' || page === 'guide') window.scrollTo(0, 0);
 });
 
+// 从景点卡片选中指定景点，等待页面更新后将地图滚动到可见区域。
 async function locateOnMap(id) {
     selectAttraction(id);
     await nextTick();
     mapArea.value?.scrollIntoView({ block: 'nearest' });
 }
 
+// 点击地图标记时选中对应景点，并在列表内滚动到高亮的卡片。
 async function selectFromMap(id) {
     selectAttraction(id);
     await nextTick();
@@ -127,6 +130,7 @@ function selectAttraction(id) {
     selectedId.value = id;
 }
 
+// 打开景点详情弹窗，并根据账号的登录状态异步记录这次浏览。
 function openAttractionDetails(place) {
     detailPlace.value = place;
     detailVisible.value = true;
@@ -162,6 +166,7 @@ function googleMapsUrl(place) {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
+// 将非空的搜索词和已选筛选条件转换为景点查询接口使用的 URL 参数。
 function buildAttractionParams() {
     const params = new URLSearchParams();
 
@@ -341,6 +346,7 @@ onMounted(() => {
                 :default-active="activePage"
                 mode="horizontal"
                 :ellipsis="false"
+                :style="activePage === 'guide' ? { flexWrap: 'wrap', height: 'auto' } : null"
                 class="site-nav"
                 @select="activePage = $event"
             >
@@ -349,6 +355,7 @@ onMounted(() => {
                 <el-menu-item index="discovery">美食与文创</el-menu-item>
                 <el-menu-item index="bookmarks">我的收藏</el-menu-item>
                 <el-menu-item index="planner">行程规划</el-menu-item>
+                <el-menu-item index="guide">AI 智能导览</el-menu-item>
             </el-menu>
             <el-space wrap>
                 <el-text v-if="accountError" type="danger">登录状态获取失败</el-text>
@@ -375,7 +382,7 @@ onMounted(() => {
         </el-header>
 
         <el-main class="site-main">
-            <section v-if="activePage !== 'home' && activePage !== 'attractions'" class="hero">
+            <section v-if="!['home', 'attractions', 'guide'].includes(activePage)" class="hero">
                 <p class="eyebrow">DISCOVER MACAO</p>
                 <h1 v-if="activePage === 'discovery'">从街头味道到澳门手信。</h1>
                 <h1 v-else-if="activePage === 'planner'">规划属于你的澳门漫步。</h1>
@@ -574,6 +581,7 @@ onMounted(() => {
                 :categories="categories"
                 :account="account"
             />
+            <GuidePanel v-else-if="activePage === 'guide'" :account="account" />
             <MyBookmarks v-else />
         </el-main>
 
