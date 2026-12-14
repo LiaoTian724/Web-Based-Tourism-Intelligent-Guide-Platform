@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, nextTick } from 'vue';
+import HomeRail from './HomeRail.vue';
 import TodayPanel from './TodayPanel.vue';
 import { tourRoutes } from '../data/tourRoutes';
 
@@ -20,6 +21,21 @@ const props = defineProps({
 
 const emit = defineEmits(['navigate', 'open-place', 'explore-theme', 'explore-region']);
 const selectedTour = ref(null);
+const tourDetail = ref(null);
+
+async function openTour(tour) {
+    selectedTour.value = tour;
+    await nextTick();
+    tourDetail.value?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+}
+
+async function closeTour() {
+    const id = selectedTour.value.id;
+    selectedTour.value = null;
+    await nextTick();
+    document.getElementById('home-walk-' + id)?.focus();
+}
 
 // 根据图片编号查找已有景点照片
 function tourImage(tour) {
@@ -45,6 +61,16 @@ const routeStops = computed(() => {
         };
     });
 });
+
+const topicPhotos = {
+    heritage: 'senado',
+    museums: 'taipa',
+    churches: 'st-dominics-church',
+    temples: 'ama',
+    parks: 'lou-lim-ioc-garden',
+    fortresses: 'mount-fortress',
+    other: 'rua-do-cunha',
+};
 
 // 根据主题统计景点数量，并寻找对应展示图片
 const themeCards = computed(() => {
@@ -74,19 +100,17 @@ const themeCards = computed(() => {
             }
         }
 
-        // 查找第一个有图片的景点
-        let imageUrl = '';
-        for (const place of matchedPlaces) {
-            if (place.image_url) {
-                imageUrl = place.image_url;
-                break;
-            }
-        }
+        // 优先展示主题代表照片，缺图时使用该主题下的其他照片
+        const photo = topicPhotos[item.value];
+        const cover = matchedPlaces.find(
+            (place) => place.image_url && (place.artwork === photo || place.slug === photo),
+        ) || matchedPlaces.find((place) => place.image_url);
+
         // 将当前主题的信息添加到结果中
         result.push({
             ...item,
             count: matchedPlaces.length,
-            image_url: imageUrl,
+            image_url: cover?.image_url || '',
         });
     }
 
@@ -111,137 +135,93 @@ const regionCards = computed(() =>
 </script>
 
 <template>
-    <section v-if="!selectedTour">
-        <!-- 首页介绍 -->
-        <section class="hero">
-            <p class="eyebrow">MACAO · 澳门半岛 · 氹仔 · 路环</p>
-
-            <h1>循着街巷，读懂澳门。</h1>
-
-            <p>从历史城区的石阶到海边的庙宇， 发现属于你的澳门漫步。</p>
-
-            <el-space wrap>
-                <el-button type="primary" @click="emit('navigate', 'attractions')">
-                    探索景点
-                </el-button>
-
-                <el-button @click="emit('navigate', 'planner')"> 规划行程 </el-button>
-            </el-space>
-        </section>
-
-        <!-- 今日出行 -->
-        <TodayPanel />
-
-        <!-- 主题观光 -->
-        <section class="page-section">
-            <div class="section-heading">
-                <div>
-                    <p class="eyebrow">EXPLORE BY THEME</p>
-                    <h2>主题观光</h2>
-                </div>
-
-                <el-text type="info"> 根据景点类型探索澳门 </el-text>
-            </div>
-
-            <el-row :gutter="20" class="card-row">
-                <el-col v-for="item in themeCards" :key="item.value" :xs="24" :sm="12" :lg="8">
-                    <el-card class="content-card" shadow="hover">
-                        <el-image
-                            v-if="item.image_url"
-                            :src="item.image_url"
-                            :alt="item.label"
-                            fit="cover"
-                            loading="lazy"
-                            class="card-image"
-                        />
-
-                        <div v-else class="image-placeholder card-image">暂无图片</div>
-                        <h3>{{ item.label }}</h3>
-                        <p class="summary">{{ item.count }} 个相关景点</p>
-                        <el-button type="primary" :disabled="item.count === 0" @click="emit('explore-theme', item.value)">
-                            浏览景点
-                        </el-button>
-                    </el-card>
-                </el-col>
-            </el-row>
-        </section>
-
-        <!-- 区域探索 -->
-        <section class="page-section">
-            <div class="section-heading">
-                <div>
-                    <p class="eyebrow">EXPLORE BY AREA</p>
-                    <h2>区域探索</h2>
-                </div>
-
-                <el-text type="info"> 探索澳门三个主要区域 </el-text>
-            </div>
-
-            <el-row :gutter="20" class="card-row">
-                <el-col v-for="item in regionCards" :key="item.value" :xs="24" :sm="12" :lg="8">
-                    <el-card class="content-card" shadow="hover">
-                        <el-image
-                            v-if="item.image_url"
-                            :src="item.image_url"
-                            :alt="item.label"
-                            fit="cover"
-                            loading="lazy"
-                            class="card-image"
-                        />
-
-                        <div v-else class="image-placeholder card-image">暂无图片</div>
-                        <h3>{{ item.label }}</h3>
-                        <p class="summary">{{ item.description }}</p>
-                        <el-text type="info" size="small"> {{ item.count }} 个景点 </el-text>
-
-                        <el-button
-                            type="primary"
-                            :disabled="item.count === 0"
-                            @click="emit('explore-region', item.value)"
-                        >
-                            浏览区域
-                        </el-button>
-                    </el-card>
-                </el-col>
-            </el-row>
-        </section>
-
-        <!-- 主题路线 -->
-        <section class="page-section">
-            <div class="section-heading">
-                <div>
-                    <p class="eyebrow">MACAO WALKS</p>
-                    <h2>主题行程</h2>
+    <section v-if="!selectedTour" class="home-page">
+        <section class="home-hero">
+            <div class="home-intro">
+                <p class="home-kicker">MACAO · 澳门半岛 · 氹仔 · 路环</p>
+                <h1>循着街巷，<br />读懂澳门。</h1>
+                <p>从历史城区的石阶到海边的庙宇，找到下一站，安排一段自己的城市漫步。</p>
+                <div class="home-actions">
+                    <a href="#sight-topics">按主题探索 ↓</a>
+                    <el-button @click="emit('navigate', 'planner')">规划步行行程 →</el-button>
+                    <button type="button" @click="emit('navigate', 'attractions')">探索景点 →</button>
+                    <a href="#home-regions">按地区探索 ↓</a>
                 </div>
             </div>
+            <TodayPanel />
+        </section>
 
-            <el-row :gutter="20" class="card-row">
-                <el-col v-for="tour in tourRoutes" :key="tour.id" :xs="24" :sm="12" :lg="6">
-                    <el-card class="content-card" shadow="hover">
-                        <el-image
-                            v-if="tourImage(tour)"
-                            :src="tourImage(tour)"
-                            :alt="tour.name"
-                            fit="cover"
-                            class="card-image"
-                        />
+        <section class="home-section" aria-labelledby="walks-title">
+            <header>
+                <p class="home-kicker">01 / MACAO WALKS</p>
+                <h2 id="walks-title">主题行程</h2>
+                <p>四条步行路线，沿着街巷认识不同的澳门。</p>
+            </header>
+            <HomeRail label="主题行程" class="home-walks">
+                <button
+                    v-for="tour in tourRoutes"
+                    :key="tour.id"
+                    :id="'home-walk-' + tour.id"
+                    type="button"
+                    class="home-photo home-walk"
+                    @click="openTour(tour)"
+                >
+                    <img v-if="tourImage(tour)" :src="tourImage(tour)" alt="" loading="lazy" />
+                    <span>
+                        <small>{{ tour.area }} · {{ tour.duration }}</small>
+                        <strong>{{ tour.name }} <span aria-hidden="true">→</span></strong>
+                        {{ tour.note }}
+                    </span>
+                </button>
+            </HomeRail>
+        </section>
 
-                        <el-space wrap>
-                            <el-tag>{{ tour.area }}</el-tag>
-                            <el-tag type="info">{{ tour.duration }}</el-tag>
-                        </el-space>
-                        <h3>{{ tour.name }}</h3>
-                        <p class="summary">{{ tour.note }}</p>
-                        <el-button type="primary" @click="selectedTour = tour">查看路线</el-button>
-                    </el-card>
-                </el-col>
-            </el-row>
+        <section id="sight-topics" class="home-section" aria-labelledby="topics-title">
+            <header>
+                <p class="home-kicker">02 / SIGHTSEEING</p>
+                <h2 id="topics-title">按主题观光</h2>
+                <p>按兴趣选主题，再按地区查找。同一景点可以属于多个主题。</p>
+            </header>
+            <HomeRail label="观光主题" class="home-topics">
+                <button
+                    v-for="item in themeCards"
+                    :key="item.value"
+                    type="button"
+                    class="home-photo home-topic"
+                    :disabled="!item.count"
+                    @click="emit('explore-theme', item.value)"
+                >
+                    <img v-if="item.image_url" :src="item.image_url" alt="" loading="lazy" />
+                    <span>
+                        <strong>{{ item.label }}</strong>
+                        <small>{{ item.count }} 个景点{{ item.image_url ? '' : ' · 暂无图片' }}</small>
+                    </span>
+                </button>
+            </HomeRail>
+
+            <div id="home-regions" role="group" aria-label="按地区观光">
+                <strong>按地区</strong>
+                <button
+                    v-for="item in regionCards"
+                    :key="item.value"
+                    type="button"
+                    :disabled="!item.count"
+                    @click="emit('explore-region', item.value)"
+                >
+                    <img v-if="item.image_url" :src="item.image_url" alt="" loading="lazy" />
+                    <span>
+                        <strong>{{ item.label }}</strong> · {{ item.count }} 个景点
+                        {{ item.image_url ? '' : ' · 暂无图片' }}
+                        <small>{{ item.description }}</small>
+                    </span>
+                </button>
+            </div>
         </section>
     </section>
 
     <!-- 路线详情 -->
-    <section v-else class="page-section">
-        <el-button @click="selectedTour = null"> ← 返回首页 </el-button>
+    <section v-else ref="tourDetail" tabindex="-1" class="page-section">
+        <el-button @click="closeTour"> ← 返回首页 </el-button>
 
         <div class="hero">
             <p class="eyebrow">{{ selectedTour.area }} · {{ selectedTour.theme }}</p>
