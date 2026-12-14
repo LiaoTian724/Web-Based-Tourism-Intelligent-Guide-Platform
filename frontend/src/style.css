@@ -434,15 +434,15 @@ p {
     }
 }
 
-/* 首页和景点探索共用的页头与页边距 */
-.el-container:has(:is(.home-page, .attraction-page)) {
+/* 首页、景点探索和美食文创共用的页头与页边距 */
+.el-container:has(:is(.home-page, .attraction-page, .local-listings-page)) {
     --home-gutter: max(32px, calc((100% - 1216px) / 2));
 }
-.site-main:has(> :is(.home-page, .attraction-page)) {
+.site-main:has(> :is(.home-page, .attraction-page, .local-listings-page)) {
     width: 100%;
     padding: 0 var(--home-gutter);
 }
-.site-header:has(+ .site-main > :is(.home-page, .attraction-page)) {
+.site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page)) {
     min-height: 77px;
     padding: 10px var(--home-gutter);
     background: var(--white);
@@ -836,15 +836,15 @@ p {
     .home-rail {
         --columns: 3;
     }
-    .site-header:has(+ .site-main > :is(.home-page, .attraction-page)) .site-nav {
+    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page)) .site-nav {
         gap: 2px;
     }
-    .site-header:has(+ .site-main > :is(.home-page, .attraction-page)) .site-nav .el-menu-item {
+    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page)) .site-nav .el-menu-item {
         padding-inline: 8px;
     }
 }
 @media (max-width: 900px) {
-    .el-container:has(:is(.home-page, .attraction-page)) {
+    .el-container:has(:is(.home-page, .attraction-page, .local-listings-page)) {
         --home-gutter: 18px;
     }
     .home-intro {
@@ -858,16 +858,16 @@ p {
     .today-panel {
         margin: 0 16px 16px;
     }
-    .site-header:has(+ .site-main > :is(.home-page, .attraction-page)) .site-nav {
+    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page)) .site-nav {
         order: 1;
         width: 100%;
     }
 }
 @media (max-width: 650px) {
-    .el-container:has(:is(.home-page, .attraction-page)) {
+    .el-container:has(:is(.home-page, .attraction-page, .local-listings-page)) {
         --home-gutter: 13px;
     }
-    .site-header:has(+ .site-main > :is(.home-page, .attraction-page)) {
+    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page)) {
         gap: 8px;
 
         .site-nav {
@@ -913,7 +913,7 @@ p {
     }
 }
 @media (max-width: 350px) {
-    .site-header:has(+ .site-main > :is(.home-page, .attraction-page)) {
+    .site-header:has(+ .site-main > :is(.home-page, .attraction-page, .local-listings-page)) {
         .brand small {
             letter-spacing: normal;
         }
@@ -1297,5 +1297,456 @@ p {
     .attraction-selection img {
         width: 64px;
         height: 58px;
+    }
+}
+
+/* 美食与文创使用自己的动态页首。 */
+.site-main > .hero:has(+ .local-listings-page) {
+    display: none;
+}
+.local-listings-page {
+    padding: 26px 0 36px;
+    line-height: 1.55;
+
+    :is(h1, h2, p) {
+        margin: 0;
+        line-height: inherit;
+    }
+    button:not(.el-button) {
+        cursor: pointer;
+        font-family: inherit;
+    }
+    button:focus-visible {
+        outline: 2px solid #ba7a21;
+        outline-offset: 2px;
+    }
+    .el-button {
+        margin: 0;
+        border-radius: 8px;
+        font-weight: 650;
+    }
+}
+.local-listings-kicker {
+    color: #366b58;
+    font-size: .72rem;
+    font-weight: 800;
+    letter-spacing: .06em;
+}
+.local-listings-masthead {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    border-radius: 16px;
+    overflow: hidden;
+    background: linear-gradient(118deg, #4a291c, #77422c);
+    color: white;
+}
+.local-listings-intro {
+    align-self: center;
+    padding: 24px 34px 29px;
+
+    .local-listings-kicker {
+        color: #fff0c6;
+        letter-spacing: .15em;
+    }
+    h1 {
+        margin: 12px 0 9px;
+        font: 700 clamp(2.2rem, 5vw, 3.7rem)/1.18 Georgia, 'Songti SC', STSong, serif;
+    }
+    span {
+        display: inline-block;
+        margin-top: 12px;
+        border: 1px solid #ffffff61;
+        border-radius: 20px;
+        padding: 3px 10px;
+        color: #fff1ca;
+        font-size: .79rem;
+        font-weight: 700;
+    }
+}
+.local-listings-photo {
+    position: relative;
+    min-height: 180px;
+
+    img, &::after {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    &::after {
+        content: '';
+        background: linear-gradient(90deg, #77422c, transparent 29%);
+    }
+}
+.local-listings-toolbar, .local-listings-card {
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: 13px;
+}
+.local-listings-toolbar {
+    display: grid;
+    gap: 14px;
+    margin: 18px 0 14px;
+    padding: 16px 18px;
+    --el-border-radius-base: 8px;
+}
+.local-listings-switch, .local-listings-count {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.local-listings-switch {
+    .el-radio-group {
+        gap: 7px;
+    }
+    .el-radio-button .el-radio-button__inner {
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: var(--white);
+        color: var(--muted);
+        font-size: .83rem;
+        font-weight: 650;
+        box-shadow: none;
+        padding: 8px 14px;
+    }
+    .el-radio-button.is-active .el-radio-button__inner {
+        background: #e4f0e6;
+        border-color: #aed0b8;
+        color: #174e3d;
+    }
+}
+.local-listings-themes {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 9px;
+
+    button {
+        display: flex;
+        align-items: center;
+        min-height: 56px;
+        gap: 9px;
+        padding: 6px;
+        text-align: left;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--paper);
+        color: var(--ink);
+        font-size: .88rem;
+        font-weight: 700;
+        line-height: 1.22;
+    }
+    button:first-child {
+        padding-left: 12px;
+    }
+    button:hover {
+        border-color: #95ad9e;
+    }
+    button[aria-pressed="true"] {
+        background: #e8f2e9;
+        border-color: #8cb8a0;
+    }
+    img {
+        width: 53px;
+        height: 43px;
+        border-radius: 5px;
+        object-fit: cover;
+    }
+    small {
+        display: block;
+        color: var(--muted);
+        font-weight: 500;
+        font-size: .72rem;
+        margin-top: 3px;
+    }
+}
+.local-listings-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) repeat(3, minmax(0, 1fr));
+    gap: 10px 12px;
+
+    &:has(.local-listings-origin) {
+        grid-template-columns: minmax(0, 1.8fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.45fr);
+    }
+    .el-form-item {
+        margin: 0;
+        min-width: 0;
+    }
+    .el-form-item .el-form-item__label {
+        margin-bottom: 4px;
+        font-size: .81rem;
+        font-weight: 650;
+    }
+    .el-input__wrapper, .el-select__wrapper {
+        min-height: 38px;
+    }
+    .el-input__prefix {
+        color: var(--green);
+        font-size: 1.4rem;
+    }
+}
+.local-listings-count {
+    color: var(--muted);
+    font-size: .84rem;
+    margin-bottom: 12px;
+}
+.local-listings-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+.local-listings-card {
+    display: flex;
+    flex-direction: column;
+    padding: 13px;
+    overflow-wrap: anywhere;
+
+    .local-listings-kicker {
+        margin: 10px 0 2px;
+    }
+    h2 {
+        margin-bottom: 6px;
+        font-size: 1.15rem;
+        line-height: 1.3;
+    }
+    .local-listings-summary {
+        margin: 8px 0 14px;
+        font-size: .88rem;
+        color: var(--muted);
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        overflow: hidden;
+    }
+}
+.local-listings-cover {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 5 / 2;
+    width: 100%;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 9px;
+    background: #eae8df;
+    color: var(--teal);
+
+    .el-image {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+    }
+}
+.local-listings-area {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    padding: 3px 7px;
+    border-radius: 5px;
+    color: white;
+    background: #18302ce8;
+    font-size: .73rem;
+}
+.local-listings-meta, .local-listings-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+}
+.local-listings-meta {
+    font-size: .8rem;
+    color: #365e4c;
+
+    strong {
+        color: #896121;
+    }
+}
+.local-listings-actions {
+    margin-top: auto;
+    gap: 8px;
+
+    .el-button {
+        height: 36px;
+        padding: 8px 12px;
+        font-size: .83rem;
+    }
+    [aria-pressed="true"] {
+        background: #e4f0e6;
+        border-color: #aed0b8;
+        color: #174e3d;
+    }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .local-listings-card {
+        transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .local-listings-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 9px 18px #25383029;
+    }
+}
+
+/* 详情与评价 */
+.local-listings-dialog.el-dialog {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    max-height: 92dvh;
+    margin-bottom: 4vh;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--white);
+    overflow-wrap: anywhere;
+
+    .el-dialog__header {
+        padding: 16px 48px 16px 20px;
+        border-bottom: 1px solid var(--line);
+    }
+    .el-dialog__title {
+        font-weight: 750;
+    }
+    .el-dialog__body {
+        overflow: auto;
+        overscroll-behavior: contain;
+        padding: 16px 20px 22px;
+        scroll-padding-top: 14px;
+    }
+    .local-listings-detail-image {
+        display: block;
+        width: 100%;
+        height: clamp(130px, 27vh, 235px);
+        border-radius: 10px;
+    }
+    p {
+        margin: 10px 0;
+        line-height: 1.6;
+    }
+    .el-divider {
+        margin: 18px 0;
+    }
+}
+.local-listings-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    div {
+        flex: 1 1 180px;
+        background: #edf3ed;
+        border-radius: 8px;
+        padding: 9px 12px;
+    }
+    dt {
+        font-size: .78rem;
+        font-weight: 700;
+    }
+    dd {
+        margin: 4px 0 0;
+        color: var(--muted);
+    }
+}
+.local-listings-reviews {
+    h3 {
+        color: var(--ink);
+        margin: 0 0 12px;
+    }
+    h3:not(:first-child) {
+        margin-top: 20px;
+    }
+    .el-alert {
+        margin: 8px 0;
+    }
+    .el-form-item {
+        margin-bottom: 12px;
+    }
+    .el-form-item .el-form-item__label {
+        margin-bottom: 4px;
+    }
+    .el-rate {
+        --el-rate-fill-color: #bc8329;
+    }
+    .el-empty {
+        padding: 12px;
+    }
+}
+.local-listings-review {
+    padding: 10px 12px;
+    margin-top: 8px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+
+    p {
+        margin: 5px 0 0;
+        white-space: pre-wrap;
+    }
+}
+@media (max-width: 950px) {
+    .local-listings-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .local-listings-themes {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .local-listings-filters, .local-listings-filters:has(.local-listings-origin) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .local-listings-search {
+        grid-column: span 2;
+    }
+}
+@media (max-width: 650px) {
+    .local-listings-page {
+        padding-top: 15px;
+    }
+    .local-listings-grid, .local-listings-masthead {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .local-listings-intro {
+        padding: 17px;
+    }
+    .local-listings-photo {
+        min-height: 112px;
+
+        &::after {
+            background: linear-gradient(180deg, #77422c, transparent 37%);
+        }
+    }
+    .local-listings-toolbar {
+        padding: 12px;
+    }
+    .local-listings-switch .el-radio-button .el-radio-button__inner {
+        padding: 8px 10px;
+    }
+    .local-listings-themes, .local-listings-filters, .local-listings-filters:has(.local-listings-origin) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .local-listings-themes {
+        button {
+            gap: 6px;
+            font-size: .8rem;
+        }
+        button:first-child {
+            grid-column: 1 / -1;
+            min-height: 36px;
+        }
+        button:first-child small {
+            display: inline;
+            margin-left: 8px;
+        }
+        img {
+            width: 36px;
+            height: 38px;
+        }
+    }
+    .local-listings-actions .el-button {
+        padding-inline: 9px;
+    }
+    .local-listings-dialog.el-dialog .el-dialog__body {
+        padding: 12px 14px 18px;
     }
 }

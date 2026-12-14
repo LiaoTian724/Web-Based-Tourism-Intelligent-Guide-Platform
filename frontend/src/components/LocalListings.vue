@@ -327,174 +327,204 @@ function resetFilters() {
 // 页面初始化
 onMounted(loadListings);
 onUnmounted(() => reviewController?.abort());
+
+// 仅用于页首和美食主题入口，不改变筛选结果和排序。
+const mastheadPhoto = computed(() => {
+    const key = kind.value === 'food' ? 'tart' : 'mgto-museum-shop';
+    return currentItems.value.find((item) => item.image_key === key)?.image_url
+        || currentItems.value.find((item) => item.image_url)?.image_url;
+});
+
+const foodTiles = computed(() =>
+    foodGroups.value.map(([id, name]) => {
+        const group = currentItems.value.filter((item) => item.food_group === id);
+        return {
+            id,
+            name,
+            count: group.length,
+            photo: group.find((item) => item.image_url)?.image_url,
+        };
+    }),
+);
+
+// 两个入口共用详情加载与浏览记录。等弹窗动画结束和评价渲染完成后再定位。
+const reviewSection = ref(null);
+const dialogOpened = ref(false);
+const jumpToReviews = ref(false);
+
+function openReviews(item) {
+    jumpToReviews.value = true;
+    openDetails(item);
+}
+
+watch([dialogOpened, reviewLoading], ([opened, loadingReviews]) => {
+    if (!opened || loadingReviews || !jumpToReviews.value) return;
+    reviewSection.value?.focus({ preventScroll: true });
+    reviewSection.value?.scrollIntoView({ block: 'start' });
+    jumpToReviews.value = false;
+}, { flush: 'post' });
 </script>
 
 <template>
-    <section>
-        <div class="section-heading">
-            <div>
-                <p class="eyebrow">MACAO DISCOVERY</p>
-                <h2>{{ kind === 'food' ? '澳门地道美食' : '文创与手信' }}</h2>
+    <section class="local-listings-page" aria-labelledby="local-listings-title">
+        <header class="local-listings-masthead">
+            <div class="local-listings-intro">
+                <p class="local-listings-kicker">MACAO DISCOVERY · 美食与文创</p>
+                <h1 id="local-listings-title">{{ kind === 'food' ? '澳门地道美食' : '文创与手信' }}</h1>
                 <p>
-                    {{
-                        kind === 'food'
-                            ? '从街坊小吃到葡国料理，探索澳门的味道。'
-                            : '发现澳门文化与历史建筑衍生的特色文创。'
-                    }}
+                    {{ kind === 'food'
+                        ? '从街坊小吃到葡国料理，探索澳门的味道。'
+                        : '发现澳门文化与历史建筑衍生的特色文创。' }}
                 </p>
+                <span v-if="!loading && !error">
+                    {{ currentItems.length }} {{ kind === 'food' ? '个餐饮地点' : '个文创与手信条目' }}
+                </span>
             </div>
-            <el-radio-group v-model="kind" aria-label="内容分类">
-                <el-radio-button value="food">地道美食</el-radio-button>
-                <el-radio-button value="product">文创手信</el-radio-button>
-            </el-radio-group>
+            <div v-if="mastheadPhoto" class="local-listings-photo">
+                <img :src="mastheadPhoto" alt="" />
+            </div>
+        </header>
+
+        <div class="local-listings-toolbar">
+            <div class="local-listings-switch">
+                <el-radio-group v-model="kind" aria-label="内容分类">
+                    <el-radio-button value="food">地道美食</el-radio-button>
+                    <el-radio-button value="product">文创手信</el-radio-button>
+                </el-radio-group>
+                <el-button link type="primary" @click="resetFilters">重置筛选</el-button>
+            </div>
+            <div
+                v-if="kind === 'food' && foodTiles.length"
+                class="local-listings-themes"
+                role="group"
+                aria-label="美食主题"
+            >
+                <button type="button" :aria-pressed="!foodGroup" @click="foodGroup = ''">
+                    <span>全部美食<small>{{ currentItems.length }} 个地点</small></span>
+                </button>
+                <button
+                    v-for="tile in foodTiles"
+                    :key="tile.id"
+                    type="button"
+                    :aria-pressed="foodGroup === tile.id"
+                    @click="foodGroup = tile.id"
+                >
+                    <img v-if="tile.photo" :src="tile.photo" alt="" />
+                    <span>{{ tile.name }}<small>{{ tile.count }} 个地点</small></span>
+                </button>
+            </div>
+            <el-form class="local-listings-filters" label-position="top" @submit.prevent>
+                <el-form-item class="local-listings-search" label="搜索商户">
+                    <el-input v-model="keyword" placeholder="搜索名称、类型或地址…" clearable>
+                        <template #prefix><span aria-hidden="true">⌕</span></template>
+                    </el-input>
+                </el-form-item>
+                <el-form-item label="区域">
+                    <el-select v-model="area" :empty-values="[null, undefined]">
+                        <el-option label="全部区域" value="" />
+                        <el-option
+                            v-for="[id, name] in areas"
+                            :key="id"
+                            :label="name"
+                            :value="id"
+                        />
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="类别">
+                    <el-select v-model="label" :empty-values="[null, undefined]">
+                        <el-option label="全部类别" value="" />
+                        <el-option
+                            v-for="item in labels"
+                            :key="item"
+                            :label="item"
+                            :value="item"
+                        />
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="排序方式">
+                    <el-select v-model="sort">
+                        <el-option
+                            v-if="kind === 'food'"
+                            label="距离优先"
+                            value="distance"
+                        />
+                        <el-option label="评分优先" value="rating" />
+                    </el-select>
+                </el-form-item>
+                <el-form-item
+                    v-if="kind === 'food' && attractions.length"
+                    class="local-listings-origin"
+                    label="距离参考景点"
+                >
+                    <el-select
+                        v-model="referenceId"
+                        :empty-values="[null, undefined]"
+                        filterable
+                    >
+                        <el-option label="默认参考景点" value="" />
+                        <el-option
+                            v-for="place in attractions"
+                            :key="place.id"
+                            :label="place.name"
+                            :value="String(place.id)"
+                        />
+                    </el-select>
+                </el-form-item>
+            </el-form>
         </div>
 
-        <el-card shadow="never">
-            <el-form label-position="top" @submit.prevent>
-                <el-row :gutter="16">
-                    <el-col :xs="24" :sm="12" :lg="8">
-                        <el-form-item label="搜索商户">
-                            <el-input
-                                v-model="keyword"
-                                placeholder="搜索名称、类型或地址..."
-                                clearable
-                            />
-                        </el-form-item>
-                    </el-col>
-                    <el-col :xs="24" :sm="12" :lg="8">
-                        <el-form-item label="区域">
-                            <el-select v-model="area" :empty-values="[null, undefined]">
-                                <el-option label="全部区域" value="" />
-                                <el-option
-                                    v-for="[id, name] in areas"
-                                    :key="id"
-                                    :label="name"
-                                    :value="id"
-                                />
-                            </el-select>
-                        </el-form-item>
-                    </el-col>
-                    <el-col :xs="24" :sm="12" :lg="8">
-                        <el-form-item label="类别">
-                            <el-select v-model="label" :empty-values="[null, undefined]">
-                                <el-option label="全部类别" value="" />
-                                <el-option
-                                    v-for="item in labels"
-                                    :key="item"
-                                    :label="item"
-                                    :value="item"
-                                />
-                            </el-select>
-                        </el-form-item>
-                    </el-col>
-                    <el-col v-if="kind === 'food'" :xs="24" :sm="12" :lg="8">
-                        <el-form-item label="美食主题">
-                            <el-select v-model="foodGroup" :empty-values="[null, undefined]">
-                                <el-option label="全部美食主题" value="" />
-                                <el-option
-                                    v-for="[id, name] in foodGroups"
-                                    :key="id"
-                                    :label="name"
-                                    :value="id"
-                                />
-                            </el-select>
-                        </el-form-item>
-                    </el-col>
-                    <el-col :xs="24" :sm="12" :lg="8">
-                        <el-form-item label="排序方式">
-                            <el-select v-model="sort">
-                                <el-option
-                                    v-if="kind === 'food'"
-                                    label="距离优先"
-                                    value="distance"
-                                />
-                                <el-option label="评分优先" value="rating" />
-                            </el-select>
-                        </el-form-item>
-                    </el-col>
-                    <el-col v-if="kind === 'food' && attractions.length" :xs="24" :sm="12" :lg="8">
-                        <el-form-item label="距离参考景点">
-                            <el-select
-                                v-model="referenceId"
-                                :empty-values="[null, undefined]"
-                                filterable
-                            >
-                                <el-option label="默认参考景点" value="" />
-                                <el-option
-                                    v-for="place in attractions"
-                                    :key="place.id"
-                                    :label="place.name"
-                                    :value="String(place.id)"
-                                />
-                            </el-select>
-                        </el-form-item>
-                    </el-col>
-                </el-row>
-                <el-button @click="resetFilters">重置筛选</el-button>
-            </el-form>
-        </el-card>
-        <p>
-            <el-text type="info">找到 {{ visibleItems.length }} 项内容</el-text>
-        </p>
+        <div class="local-listings-count">
+            <span role="status">显示 {{ visibleItems.length }} / {{ currentItems.length }} 项</span>
+            <span v-if="kind === 'food' && referencePlace">距{{ referencePlace.name }}的直线距离</span>
+        </div>
         <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon>
             <el-button @click="loadListings">重试</el-button>
         </el-alert>
-        <el-alert
-            v-if="actionError"
-            :title="actionError"
-            type="error"
-            :closable="false"
-            show-icon
-        />
+        <el-alert v-if="actionError" :title="actionError" type="error" :closable="false" show-icon />
         <div v-loading="loading" element-loading-text="正在加载..." class="loading-region">
             <template v-if="!error">
-                <el-row :gutter="20" class="card-row">
-                    <el-col v-for="item in visibleItems" :key="item.id" :xs="24" :sm="12" :lg="8">
-                        <el-card shadow="hover" class="content-card">
-                            <el-image
-                                :src="item.image_url || ''"
-                                :alt="item.name"
-                                fit="cover"
-                                loading="lazy"
-                                class="card-image"
-                            >
-                                <template #error
-                                    ><div class="image-placeholder">澳门漫遊</div></template
-                                >
+                <div class="local-listings-grid">
+                    <article v-for="item in visibleItems" :key="item.id" class="local-listings-card">
+                        <button
+                            class="local-listings-cover"
+                            type="button"
+                            :aria-label="'查看' + item.name + '详情'"
+                            @click="openDetails(item)"
+                        >
+                            <el-image v-if="item.image_url" :src="item.image_url" alt="" fit="cover" loading="lazy">
+                                <template #error>澳门漫遊</template>
                             </el-image>
-                            <el-space wrap>
-                                <el-tag type="info">{{ item.area_label }}</el-tag>
-                                <el-tag>{{ item.food_group_label || item.label }}</el-tag>
-                            </el-space>
-                            <h3>{{ item.name }}</h3>
-                            <p class="summary">{{ item.summary }}</p>
-                            <el-space wrap>
-                                <el-text type="warning">{{
-                                    item.rating != null
-                                        ? `★ ${Number(item.rating).toFixed(1)}`
-                                        : '暂无评价'
-                                }}</el-text>
-                                <el-text v-if="item.distance != null" type="info">{{
-                                    distanceText(item.distance)
-                                }}</el-text>
-                                <el-text v-if="item.price" type="info">{{ item.price }}</el-text>
-                            </el-space>
-                            <el-space wrap class="section-gap">
-                                <el-button
-                                    :type="item.bookmarked ? 'success' : 'default'"
-                                    :loading="bookmarkLoadingId === item.id"
-                                    :disabled="bookmarkLoadingId !== null"
-                                    @click="toggleBookmark(item)"
-                                >
-                                    {{ item.bookmarked ? '已收藏' : '收藏' }}
-                                </el-button>
-                                <el-button type="primary" @click="openDetails(item)"
-                                    >查看详情</el-button
-                                >
-                            </el-space>
-                        </el-card>
-                    </el-col>
-                </el-row>
+                            <span v-else>澳门漫遊</span>
+                            <span class="local-listings-area">{{ item.area_label }}</span>
+                        </button>
+                        <p class="local-listings-kicker">
+                            {{ item.food_group_label || item.label }}
+                            <template v-if="item.food_group_label && item.label && item.label !== item.food_group_label">
+                                · {{ item.label }}
+                            </template>
+                        </p>
+                        <h2>{{ item.name }}</h2>
+                        <div class="local-listings-meta">
+                            <strong>{{ item.rating != null ? `★ ${Number(item.rating).toFixed(1)}` : '暂无评分' }}</strong>
+                            <span>{{ item.review_count }} 条评价</span>
+                            <span v-if="item.distance != null">{{ distanceText(item.distance) }}</span>
+                            <span v-if="item.price">{{ item.price }}</span>
+                        </div>
+                        <p class="local-listings-summary">{{ item.summary }}</p>
+                        <div class="local-listings-actions">
+                            <el-button type="primary" @click="openDetails(item)">查看详情</el-button>
+                            <el-button @click="openReviews(item)">查看评价</el-button>
+                            <el-button
+                                :aria-pressed="item.bookmarked"
+                                :loading="bookmarkLoadingId === item.id"
+                                :disabled="bookmarkLoadingId !== null"
+                                @click="toggleBookmark(item)"
+                            >
+                                {{ item.bookmarked ? '已收藏' : '收藏' }}
+                            </el-button>
+                        </div>
+                    </article>
+                </div>
                 <el-empty
                     v-if="!loading && !visibleItems.length"
                     description="没有找到符合条件的内容。"
@@ -505,7 +535,12 @@ onUnmounted(() => reviewController?.abort());
         <el-dialog
             v-model="detailsVisible"
             :title="selectedItem?.name || '详情'"
-            width="min(650px, 92vw)"
+            class="local-listings-dialog"
+            width="min(650px, 94vw)"
+            top="4vh"
+            destroy-on-close
+            @opened="dialogOpened = true"
+            @close="dialogOpened = false; jumpToReviews = false"
             :close-on-click-modal="!reviewSubmitting"
             :close-on-press-escape="!reviewSubmitting"
             :show-close="!reviewSubmitting"
@@ -516,37 +551,37 @@ onUnmounted(() => reviewController?.abort());
                     :src="selectedItem.image_url"
                     :alt="selectedItem.name"
                     fit="cover"
-                    class="detail-image"
+                    class="local-listings-detail-image"
                 />
-                <p>
-                    <el-text type="info">{{ selectedItem.area_label }}</el-text>
-                </p>
+                <p class="local-listings-kicker">{{ selectedItem.area_label }} · {{ selectedItem.label }}</p>
                 <p>{{ selectedItem.summary }}</p>
-                <el-space wrap>
+                <el-space v-if="selectedItem.tag_labels?.length" wrap>
                     <el-tag v-for="tag in selectedItem.tag_labels" :key="tag">{{ tag }}</el-tag>
                 </el-space>
-                <el-descriptions :column="1" class="section-gap">
-                    <el-descriptions-item v-if="selectedItem.address" label="地址">{{
-                        selectedItem.address
-                    }}</el-descriptions-item>
-                    <el-descriptions-item v-if="selectedItem.price" label="参考价格">{{
-                        selectedItem.price
-                    }}</el-descriptions-item>
-                </el-descriptions>
-                <el-space wrap>
-                    <el-link
-                        v-if="selectedItem.navigation_url"
-                        :href="selectedItem.navigation_url"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        >Google Maps 导航 ↗</el-link
-                    >
-                </el-space>
+                <dl v-if="selectedItem.address || selectedItem.price" class="local-listings-facts">
+                    <div v-if="selectedItem.address">
+                        <dt>地址</dt>
+                        <dd>{{ selectedItem.address }}</dd>
+                    </div>
+                    <div v-if="selectedItem.price">
+                        <dt>参考价格</dt>
+                        <dd>{{ selectedItem.price }}</dd>
+                    </div>
+                </dl>
+                <el-link
+                    v-if="selectedItem.navigation_url"
+                    :href="selectedItem.navigation_url"
+                    type="primary"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >Google Maps 导航 ↗</el-link>
                 <el-divider />
                 <section
                     v-loading="reviewLoading"
                     element-loading-text="正在加载评价..."
-                    class="loading-region"
+                    ref="reviewSection"
+                    tabindex="-1"
+                    class="local-listings-reviews loading-region"
                 >
                     <h3>用户评价</h3>
                     <el-alert
@@ -614,8 +649,7 @@ onUnmounted(() => reviewController?.abort());
                         >登录后发表评价</el-link
                     >
                     <h3>其他游客的评价</h3>
-                    <div v-for="review in reviews" :key="review.id">
-                        <el-divider />
+                    <div v-for="review in reviews" :key="review.id" class="local-listings-review">
                         <el-space wrap
                             ><strong>{{ review.author }}</strong
                             ><el-rate :model-value="review.rating" disabled
