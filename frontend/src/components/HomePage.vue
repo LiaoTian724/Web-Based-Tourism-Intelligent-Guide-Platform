@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, nextTick } from 'vue';
+import AttractionMap from './AttractionMap.vue';
 import HomeRail from './HomeRail.vue';
 import TodayPanel from './TodayPanel.vue';
 import { tourRoutes } from '../data/tourRoutes';
@@ -22,6 +23,35 @@ const props = defineProps({
 const emit = defineEmits(['navigate', 'open-place', 'explore-theme', 'explore-region']);
 const selectedTour = ref(null);
 const tourDetail = ref(null);
+const selectedMapId = ref(null);
+
+function openMapPlace(id) {
+    const place = props.attractions.find((item) => item.id === id);
+    if (!place) return;
+    selectedMapId.value = id;
+    emit('open-place', place);
+}
+
+const travelTips = [
+    {
+        title: '抵达澳门',
+        description: '查看机场、客运码头和陆路抵达方式。',
+        url: 'https://www.macaotourism.gov.mo/zh-hans/travelessential/before-you-travel/travelling-to-macao',
+        icon: 'M22 12v2l-9-2v6l3 2v1l-4-1-4 1v-1l3-2v-6l-9 2v-2l9-5V4a1 1 0 0 1 2 0v3z',
+    },
+    {
+        title: '市内交通',
+        description: '查澳门巴士、轻轨和出租车资料。',
+        url: 'https://www.macaotourism.gov.mo/zh-hans/travelessential/before-you-travel/local-transportation',
+        icon: 'M4 16V6q0-3 3-3h10q3 0 3 3v10q0 3-3 3H7q-3 0-3-3ZM4 7h16M4 13h16M7 16h1m8 0h1M7 19v2m10-2v2',
+    },
+    {
+        title: '旅客询问处',
+        description: '查找口岸和机场的旅客服务点。',
+        url: 'https://www.macaotourism.gov.mo/zh-hans/travelessential/useful-info/tourist-information',
+        icon: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 7v.5M10 11h2v6m-2 0h4',
+    },
+];
 
 async function openTour(tour) {
     selectedTour.value = tour;
@@ -136,10 +166,14 @@ const regionCards = computed(() =>
                 <div class="home-actions">
                     <a href="#sight-topics">按主题探索 ↓</a>
                     <el-button @click="emit('navigate', 'planner')">规划步行行程 →</el-button>
-                    <button type="button" @click="emit('navigate', 'attractions')">
-                        探索景点 →
-                    </button>
-                    <a href="#home-regions">按地区探索 ↓</a>
+                    <div class="home-shortcuts">
+                        <button type="button" @click="emit('navigate', 'attractions')">
+                            探索景点 →
+                        </button>
+                        <a href="#home-regions">按地区探索 ↓</a>
+                        <a href="#map-preview">看澳门地图 ↓</a>
+                        <a href="#travel-tips">行前实用信息 ↓</a>
+                    </div>
                 </div>
             </div>
             <TodayPanel />
@@ -212,6 +246,57 @@ const regionCards = computed(() =>
                     </span>
                 </button>
             </div>
+        </section>
+
+        <section
+            id="map-preview"
+            class="home-section home-map-preview"
+            aria-labelledby="home-map-title"
+        >
+            <header>
+                <div>
+                    <p class="home-kicker">03 / MACAO MAP</p>
+                    <h2 id="home-map-title">澳门景点地图</h2>
+                    <p>拖动或缩放地图，点击景点标记查看详情或导航。</p>
+                </div>
+                <el-button @click="emit('navigate', 'attractions')">进入景点探索 →</el-button>
+            </header>
+            <AttractionMap
+                :places="attractions"
+                :selected-id="selectedMapId"
+                @select="openMapPlace"
+            />
+        </section>
+
+        <section
+            id="travel-tips"
+            class="home-section home-travel-tips"
+            aria-labelledby="home-tips-title"
+        >
+            <header>
+                <p class="home-kicker">04 / TRAVEL ESSENTIALS</p>
+                <h2 id="home-tips-title">行前实用信息</h2>
+                <p>把抵达方式、当地交通和游客服务放在一起。</p>
+            </header>
+            <HomeRail label="行前实用信息">
+                <a
+                    v-for="tip in travelTips"
+                    :key="tip.url"
+                    class="home-travel-tip"
+                    :href="tip.url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path :d="tip.icon" />
+                    </svg>
+                    <span>
+                        <strong>{{ tip.title }}</strong>
+                        <small>{{ tip.description }}</small>
+                    </span>
+                    <span aria-hidden="true">↗</span>
+                </a>
+            </HomeRail>
         </section>
     </section>
 

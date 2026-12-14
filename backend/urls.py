@@ -1,11 +1,13 @@
 from django.urls import path
 from django.contrib.auth.views import LoginView, LogoutView
-from . import community, views, accounts, interactions, today
+from . import community, views, accounts, interactions, today, guide
 from .forms import LoginForm
 
 urlpatterns = [
     path("api/healthz/", views.healthz, name="healthz"),
     path("api/today/", today.today, name="today"),
+    path("api/guide/sessions/", guide.sessions, name="guide-sessions"),
+    path("api/guide/", guide.guide, name="guide"),
 
 
     path("api/attractions/export/", views.export_attractions, name="export-attractions"),

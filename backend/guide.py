@@ -1,14 +1,32 @@
 import json
 import logging
+from datetime import timedelta
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+
 from django.conf import settings
-from .models import Attraction, LocalListing
+from django.db import OperationalError, transaction
+from django.http import JsonResponse
+from django.utils import timezone
+from django.views.decorators.http import require_http_methods
+
+from .models import (
+    AIItineraryDraft,
+    Attraction,
+    GuideExchange,
+    GuideSession,
+    LocalListing,
+)
 
 logger = logging.getLogger(__name__)
+SESSION_LIMIT = 40
 
 
 class GuideError(Exception):
+    pass
+
+
+class AIQuotaError(GuideError):
     pass
 
 
@@ -67,7 +85,6 @@ def ark_answer(messages, max_tokens=650, *, timeout=35):
     return answer.strip()[:5000]
 
 
-
 def guide_context():
     # 获取所有启用的景点
     places = [
@@ -81,12 +98,11 @@ def guide_context():
             "开放信息": place.hours,
             "门票": place.admission,
         }
-        
         ## Django ORM 查询。相当于 SQL：
         # SELECT *
         # FROM backend_attraction
         # WHERE enabled = TRUE;
-        for place in Attraction.objects.filter(enabled=True).order_by("id")   
+        for place in Attraction.objects.filter(enabled=True).order_by("id")
     ]
 
     # 获取所有启用的美食和文创
@@ -120,4 +136,200 @@ def guide_context():
             },
             ensure_ascii=False,
         )
+    )
+
+
+def ark_configured():
+    return all(
+        (getattr(settings, name, None) or "").strip()
+        for name in ("ARK_API_KEY", "ARK_BASE_URL", "ARK_MODEL_ID")
+    )
+
+
+def reserve_ai(user, model, **fields):
+    # 两类请求共用额度。失败记录仍计入用量，但不再阻止下一次请求。
+    try:
+        with transaction.atomic():
+            now = timezone.now()
+            day = now - timedelta(hours=24)
+            recent = now - timedelta(seconds=45)
+            guides = GuideExchange.objects.filter(created_at__gte=day)
+            drafts = AIItineraryDraft.objects.filter(created_at__gte=day)
+            my_guides = guides.filter(user=user)
+            my_drafts = drafts.filter(user=user)
+
+            if (
+                my_guides.filter(created_at__gte=recent, answer__isnull=True).exists()
+                or my_drafts.filter(
+                    created_at__gte=recent, result__isnull=True
+                ).exists()
+            ):
+                raise AIQuotaError("还有 AI 请求正在处理，请稍候。")
+            if my_guides.count() + my_drafts.count() >= 12:
+                raise AIQuotaError(
+                    "过去 24 小时内已用完个人的 12 次 AI 导览和行程共享额度。"
+                )
+            if guides.count() + drafts.count() >= 60:
+                raise AIQuotaError(
+                    "过去 24 小时内全站 AI 导览和行程共享额度已用完，请稍后再试。"
+                )
+            return model.objects.create(user=user, **fields)
+    except OperationalError as error:
+        if "locked" not in str(error).lower():
+            raise
+        raise AIQuotaError("请求较多，请稍后重试。") from None
+
+
+def json_object(request):
+    try:
+        data = json.loads(request.body)
+    except (ValueError, RecursionError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def completed_exchanges(user, session):
+    # NULL 表示处理中，空字符串表示失败。未分配会话的记录不参与上下文。
+    if session is None:
+        return GuideExchange.objects.none()
+    return (
+        GuideExchange.objects.filter(user=user, session=session, answer__isnull=False)
+        .exclude(answer="")
+        .order_by("-created_at", "-pk")
+    )
+
+
+def session_data(session):
+    return {"id": session.pk, "title": session.title}
+
+
+def user_sessions(user):
+    return GuideSession.objects.filter(user=user).order_by("-updated_at", "-pk")
+
+
+@transaction.atomic
+def create_session(user, title):
+    if user_sessions(user).count() >= SESSION_LIMIT:
+        raise AIQuotaError("已达到 40 个会话的上限，请使用已有会话。")
+    return GuideSession.objects.create(user=user, title=title)
+
+
+@require_http_methods(["GET", "POST"])
+def sessions(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "请登录后使用 AI 导览。"}, status=401)
+
+    if request.method == "GET":
+        items = user_sessions(request.user).values("id", "title")[:SESSION_LIMIT]
+        return JsonResponse({"items": list(items)})
+
+    # 创建会话无需参数；如提交 JSON，必须是对象。
+    if (
+        request.content_type == "application/json"
+        and request.body
+        and json_object(request) is None
+    ):
+        return JsonResponse({"error": "请提交有效的 JSON 对象。"}, status=400)
+    try:
+        session = create_session(request.user, "新对话")
+    except AIQuotaError as error:
+        return JsonResponse({"error": str(error)}, status=429)
+    except OperationalError:
+        return JsonResponse({"error": "暂时无法创建会话，请稍后重试。"}, status=503)
+    return JsonResponse(session_data(session), status=201)
+
+
+@require_http_methods(["GET", "POST"])
+def guide(request):
+    user = request.user
+    if not user.is_authenticated:
+        return JsonResponse({"error": "请登录后使用 AI 导览。"}, status=401)
+
+    if request.method == "POST":
+        data = json_object(request)
+        if data is None:
+            return JsonResponse({"error": "请提交有效的 JSON 对象。"}, status=400)
+        question = data.get("question")
+        if not isinstance(question, str) or not 1 <= len(question.strip()) <= 400:
+            return JsonResponse({"error": "请输入 1 至 400 字的问题。"}, status=400)
+        question = question.strip()
+        if any(0xD800 <= ord(char) <= 0xDFFF for char in question):
+            return JsonResponse({"error": "问题包含无效字符。"}, status=400)
+    else:
+        data = request.GET
+
+    own = user_sessions(user)
+    session_id = data.get("session")
+    if session_id is None:
+        session = own.first()
+    else:
+        value = str(session_id) if type(session_id) in (str, int) else ""
+        if not (
+            len(value) <= 19
+            and value.isascii()
+            and value.isdigit()
+            and 0 < int(value) < 2**63
+        ):
+            return JsonResponse({"error": "会话编号无效。"}, status=400)
+        session = own.filter(pk=int(value)).first()
+        if session is None:
+            return JsonResponse({"error": "会话不存在。"}, status=404)
+
+    # 先取最近的记录，再按对话顺序展示。
+    completed = completed_exchanges(user, session)
+    if request.method == "GET":
+        history = list(completed.values("id", "question", "answer")[:30])
+        return JsonResponse({"items": history[::-1]})
+
+    if not ark_configured():
+        return JsonResponse({"error": "AI 导览暂未配置，请稍后再试。"}, status=503)
+
+    history = list(completed.values("question", "answer")[:4])
+    messages = [{"role": "system", "content": guide_context()}]
+    for exchange in reversed(history):
+        messages.append({"role": "user", "content": exchange["question"]})
+        messages.append({"role": "assistant", "content": exchange["answer"]})
+    messages.append({"role": "user", "content": question})
+
+    try:
+        turn = reserve_ai(user, GuideExchange, question=question, session=session)
+    except AIQuotaError as error:
+        return JsonResponse({"error": str(error)}, status=429)
+
+    # 网络请求在事务外执行，避免等待 Ark 时占用 SQLite 写锁。
+    try:
+        answer = ark_answer(messages)
+    except Exception as error:
+        logger.warning("AI guide failed: %s", type(error).__name__)
+        GuideExchange.objects.filter(pk=turn.pk).update(answer="")
+        return JsonResponse({"error": "未能收到 AI 回复，请稍后再试。"}, status=502)
+
+    try:
+        with transaction.atomic():
+            title = question.splitlines()[0][:70]
+            if session is None:
+                session = create_session(user, title)
+            else:
+                fields = ["updated_at"]
+                if not history:
+                    session.title = title
+                    fields.append("title")
+                session.save(update_fields=fields)
+            turn.session = session
+            turn.answer = answer
+            turn.save(update_fields=["session", "answer"])
+    except AIQuotaError as error:
+        GuideExchange.objects.filter(pk=turn.pk).update(answer="")
+        return JsonResponse({"error": str(error)}, status=429)
+    except OperationalError:
+        GuideExchange.objects.filter(pk=turn.pk).update(answer="")
+        return JsonResponse({"error": "暂时无法保存对话，请稍后重试。"}, status=503)
+
+    return JsonResponse(
+        {
+            "id": turn.pk,
+            "question": turn.question,
+            "answer": turn.answer,
+            "session": session_data(session),
+        }
     )

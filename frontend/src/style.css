@@ -405,6 +405,18 @@ p {
     }
 }
 
+.home-shortcuts {
+    display: flex;
+    flex: 0 0 100%;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+
+    a, button {
+        color: inherit;
+        font: inherit;
+    }
+}
+
 /* 今日出行 */
 .today-panel {
     min-width: 0;
@@ -732,6 +744,104 @@ p {
 @media (max-width: 390px) {
     .today-pair {
         grid-template-columns: 1fr;
+    }
+}
+
+/* 首页地图与行前实用信息 */
+.home-map-preview {
+    header {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    .el-button {
+        min-height: 38px;
+        border-radius: 9px;
+        color: var(--green);
+        font-weight: 700;
+    }
+    .el-card {
+        --el-card-padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+    }
+    .map-canvas {
+        width: 100%;
+        height: clamp(360px, 48vh, 460px);
+    }
+    /* 组件自带的提示指向景点列表，首页使用标题下的说明。 */
+    .el-card__body > .muted {
+        display: none;
+    }
+    .leaflet-bar {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 8px 24px #183c2a1a;
+    }
+    .leaflet-bar a {
+        color: var(--green);
+    }
+}
+.home-travel-tips .home-rail {
+    --columns: 3;
+}
+.home-travel-tip {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--white);
+    color: var(--green);
+    text-decoration: none;
+
+    svg {
+        width: 44px;
+        height: 44px;
+        padding: 10px;
+        border-radius: 50%;
+        background: #e4f0e6;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    strong {
+        color: var(--ink);
+        font-size: 1.05rem;
+    }
+    small {
+        display: block;
+        margin-top: 4px;
+        color: var(--muted);
+        font-size: .83rem;
+    }
+    &:hover, &:focus-visible {
+        background: #edf4ef;
+        border-color: #95ad9e;
+    }
+}
+@media (max-width: 950px) {
+    .home-travel-tip {
+        padding: 14px;
+        gap: 8px;
+    }
+}
+@media (max-width: 650px) {
+    .home-map-preview .map-canvas {
+        height: clamp(310px, 46vh, 370px);
+    }
+    .home-travel-tips .home-rail {
+        --columns: 1;
+    }
+    .home-travel-tips .home-track {
+        max-height: none;
     }
 }
 
