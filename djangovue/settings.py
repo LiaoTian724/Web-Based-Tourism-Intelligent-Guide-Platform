@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -144,3 +145,12 @@ LOGOUT_REDIRECT_URL = "http://127.0.0.1:5173/"
 CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:5173"
 ]
+
+
+
+
+
+# AI Guide - Ark API Configuration
+ARK_API_KEY = os.getenv("ARK_API_KEY", "")
+ARK_BASE_URL = os.getenv("ARK_BASE_URL", "https://ark.cn-beijing.volces.com/api/v3")
+ARK_MODEL_ID = os.getenv("ARK_MODEL_ID", "doubao-seed-evolving")

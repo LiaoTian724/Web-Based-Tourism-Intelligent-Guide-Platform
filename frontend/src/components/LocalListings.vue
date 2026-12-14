@@ -533,30 +533,7 @@ onUnmounted(() => reviewController?.abort());
                         selectedItem.price
                     }}</el-descriptions-item>
                 </el-descriptions>
-                <p v-if="selectedItem.image_credit" class="muted">
-                    图片来源：
-                    <el-link
-                        :href="selectedItem.image_credit.source_url"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        >{{ selectedItem.image_credit.author }}</el-link
-                    >
-                    ·
-                    <el-link
-                        :href="selectedItem.image_credit.license_url"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        >{{ selectedItem.image_credit.license }}</el-link
-                    >
-                </p>
                 <el-space wrap>
-                    <el-link
-                        v-if="selectedItem.source_url"
-                        :href="selectedItem.source_url"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        >查看资料来源 ↗</el-link
-                    >
                     <el-link
                         v-if="selectedItem.navigation_url"
                         :href="selectedItem.navigation_url"

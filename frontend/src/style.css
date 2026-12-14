@@ -1,16 +1,40 @@
 /* Element Plus 绿色主题 */
 :root {
-    font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
-    color: #263b32;
-    background: #f6f7f4;
-    --el-color-primary: #315d4b;
-    --el-color-primary-light-3: #6f8e80;
-    --el-color-primary-light-5: #98aea5;
-    --el-color-primary-light-7: #c1cec9;
-    --el-color-primary-light-8: #d6dfdb;
-    --el-color-primary-light-9: #eaf0ed;
-    --el-color-primary-dark-2: #274a3c;
-    --el-font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    /* 参考原项目 Ref 的设计颜色 */
+    --paper: #faf8f3;
+    --white: #fffefa;
+    --ink: #162c2c;
+    --muted: #536965;
+    --line: #e1e7df;
+    --green: #14604e;
+    --teal: #103c39;
+    --gold: #f5c774;
+
+    font-family:
+        system-ui,
+        -apple-system,
+        BlinkMacSystemFont,
+        'PingFang SC',
+        'Microsoft YaHei',
+        sans-serif;
+
+    color: var(--ink);
+    background: var(--paper);
+
+    /* Element Plus 主题映射 */
+    --el-color-primary: var(--green);
+    --el-color-primary-light-3: #5c8e7f;
+    --el-color-primary-light-5: #9cb7ac;
+    --el-color-primary-light-7: #c5d8ce;
+    --el-color-primary-light-8: #dce9e1;
+    --el-color-primary-light-9: #edf4ef;
+    --el-color-primary-dark-2: #103c39;
+
+    --el-font-family: inherit;
+    --el-text-color-primary: var(--ink);
+    --el-text-color-regular: var(--muted);
+    --el-border-color-light: var(--line);
+    --el-bg-color: var(--white);
 }
 
 * {
@@ -204,5 +228,208 @@ p {
     }
     .map-canvas {
         height: 320px;
+    }
+}
+
+
+
+
+/* My Bookmarks */
+.bookmark-masthead {
+    display: grid;
+    grid-template-columns: 1fr;
+    min-height: 220px;
+    margin-bottom: 22px;
+    overflow: hidden;
+    border-radius: 16px;
+    background: linear-gradient(118deg, #103c39, #174b43);
+    color: white;
+}
+
+.bookmark-masthead.has-photo {
+    grid-template-columns: 1.15fr 0.85fr;
+}
+
+.bookmark-masthead-copy {
+    align-self: center;
+    padding: 30px 36px;
+}
+
+.bookmark-masthead .eyebrow {
+    color: var(--gold);
+}
+
+.bookmark-masthead h1 {
+    margin: 12px 0;
+    font-family: Georgia, 'Songti SC', serif;
+    font-size: clamp(2.1rem, 4vw, 3.4rem);
+    line-height: 1.15;
+}
+
+.bookmark-masthead-copy > p:not(.eyebrow) {
+    color: #e2eee7;
+    font-size: 14px;
+}
+
+.bookmark-masthead-photo {
+    position: relative;
+    min-height: 220px;
+    overflow: hidden;
+}
+
+.bookmark-masthead-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.bookmark-toolbar {
+    margin-bottom: 20px;
+    border-radius: 13px;
+}
+
+.bookmark-toolbar .el-card__body {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.bookmark-toolbar .el-input {
+    flex: 1;
+    min-width: min(100%, 250px);
+}
+
+.bookmark-card {
+    height: 100%;
+    overflow: hidden;
+    border-color: var(--line);
+    border-radius: 13px;
+}
+
+.bookmark-card .el-card__body {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 0;
+}
+
+.bookmark-cover {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 5 / 2;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: #e7eee5;
+    cursor: pointer;
+}
+
+.bookmark-cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.bookmark-kind {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    padding: 4px 9px;
+    border-radius: 18px;
+    background: #102e2be8;
+    color: white;
+    font-size: 12px;
+}
+
+.bookmark-card-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    padding: 14px 16px 16px;
+}
+
+.bookmark-card-body h3 {
+    margin: 5px 0;
+}
+
+.bookmark-title {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 750;
+    text-align: left;
+    cursor: pointer;
+}
+
+.bookmark-metadata {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin: 8px 0;
+    color: #365e4c;
+    font-size: 12px;
+}
+
+.bookmark-card-body .summary {
+    flex: 1;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.bookmark-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.bookmark-detail-image,
+.bookmark-detail-placeholder {
+    display: block;
+    width: 100%;
+    height: 230px;
+    border-radius: 10px;
+}
+
+.bookmark-detail-image {
+    object-fit: cover;
+}
+
+.bookmark-detail-placeholder {
+    display: grid;
+    place-items: center;
+    background: #deebe1;
+    color: var(--teal);
+    font-size: 2rem;
+}
+
+.bookmark-detail-body {
+    padding-top: 16px;
+}
+
+.bookmark-detail-body > p {
+    margin: 12px 0;
+}
+
+@media (max-width: 650px) {
+    .bookmark-masthead.has-photo {
+        grid-template-columns: 1fr;
+    }
+
+    .bookmark-masthead-copy {
+        padding: 22px;
+    }
+
+    .bookmark-masthead-photo {
+        min-height: 120px;
+    }
+
+    .bookmark-actions .el-button {
+        flex: 1;
     }
 }

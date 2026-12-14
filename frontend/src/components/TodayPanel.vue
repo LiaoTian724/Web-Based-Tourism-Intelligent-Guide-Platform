@@ -107,14 +107,6 @@ onMounted(loadToday);
                         description="暂时无法获取天气数据"
                         :image-size="70"
                     />
-
-                    <el-link
-                        href="https://data.gov.mo/Detail?id=070f7d9b-f734-4269-841c-0859912a5b15"
-                        target="_blank"
-                        type="primary"
-                    >
-                        天气数据来源 ↗
-                    </el-link>
                 </el-card>
             </el-col>
 

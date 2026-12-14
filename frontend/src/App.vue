@@ -504,6 +504,7 @@ onMounted(() => {
                                         loading="lazy"
                                         class="card-image"
                                     />
+                                    <div v-else class="image-placeholder card-image">暂无图片</div>
                                     <el-space wrap>
                                         <el-tag>{{ place.category_label }}</el-tag>
                                         <el-tag type="info">{{ place.region_label }}</el-tag>
