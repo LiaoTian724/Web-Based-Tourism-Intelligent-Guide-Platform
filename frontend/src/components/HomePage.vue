@@ -42,7 +42,6 @@ function tourImage(tour) {
     const place = props.attractions.find(
         (item) => item.artwork === tour.photo || item.slug === tour.photo,
     );
-
     return place?.image_url || '';
 }
 
@@ -55,10 +54,7 @@ const routeStops = computed(() => {
             stop.slug ? item.slug === stop.slug : item.name === stop.name,
         );
 
-        return {
-            ...stop,
-            place,
-        };
+        return { ...stop, place };
     });
 });
 
@@ -102,9 +98,10 @@ const themeCards = computed(() => {
 
         // 优先展示主题代表照片，缺图时使用该主题下的其他照片
         const photo = topicPhotos[item.value];
-        const cover = matchedPlaces.find(
-            (place) => place.image_url && (place.artwork === photo || place.slug === photo),
-        ) || matchedPlaces.find((place) => place.image_url);
+        const cover =
+            matchedPlaces.find(
+                (place) => place.image_url && (place.artwork === photo || place.slug === photo),
+            ) || matchedPlaces.find((place) => place.image_url);
 
         // 将当前主题的信息添加到结果中
         result.push({
@@ -113,7 +110,6 @@ const themeCards = computed(() => {
             image_url: cover?.image_url || '',
         });
     }
-
     return result;
 });
 
@@ -125,11 +121,7 @@ const regionCards = computed(() =>
             const places = props.attractions.filter((place) => place.region === item.value);
             const featuredPlace = places.find((place) => place.image_url);
 
-            return {
-                ...item,
-                count: places.length,
-                image_url: featuredPlace?.image_url || '',
-            };
+            return { ...item, count: places.length, image_url: featuredPlace?.image_url || '' };
         }),
 );
 </script>
@@ -144,7 +136,9 @@ const regionCards = computed(() =>
                 <div class="home-actions">
                     <a href="#sight-topics">按主题探索 ↓</a>
                     <el-button @click="emit('navigate', 'planner')">规划步行行程 →</el-button>
-                    <button type="button" @click="emit('navigate', 'attractions')">探索景点 →</button>
+                    <button type="button" @click="emit('navigate', 'attractions')">
+                        探索景点 →
+                    </button>
                     <a href="#home-regions">按地区探索 ↓</a>
                 </div>
             </div>
@@ -194,7 +188,9 @@ const regionCards = computed(() =>
                     <img v-if="item.image_url" :src="item.image_url" alt="" loading="lazy" />
                     <span>
                         <strong>{{ item.label }}</strong>
-                        <small>{{ item.count }} 个景点{{ item.image_url ? '' : ' · 暂无图片' }}</small>
+                        <small
+                            >{{ item.count }} 个景点{{ item.image_url ? '' : ' · 暂无图片' }}</small
+                        >
                     </span>
                 </button>
             </HomeRail>
@@ -225,11 +221,8 @@ const regionCards = computed(() =>
 
         <div class="hero">
             <p class="eyebrow">{{ selectedTour.area }} · {{ selectedTour.theme }}</p>
-
             <h1>{{ selectedTour.name }}</h1>
-
             <p>{{ selectedTour.description }}</p>
-
             <el-space wrap>
                 <el-tag>{{ selectedTour.duration }}</el-tag>
                 <el-tag>{{ selectedTour.stops.length }} 站</el-tag>
@@ -250,17 +243,10 @@ const regionCards = computed(() =>
                     placement="top"
                 >
                     <h3>{{ stop.place?.name || stop.name }}</h3>
-
                     <p>{{ stop.note }}</p>
-
-                    <p>
-                        {{ stop.place?.address || stop.address }}
-                    </p>
-
+                    <p>{{ stop.place?.address || stop.address }}</p>
                     <p v-if="stop.place?.visit_minutes || stop.minutes">
-                        建议停留：
-                        {{ stop.place?.visit_minutes || stop.minutes }}
-                        分钟
+                        建议停留：{{ stop.place?.visit_minutes || stop.minutes }}分钟
                     </p>
 
                     <el-button v-if="stop.place" @click="emit('open-place', stop.place)">

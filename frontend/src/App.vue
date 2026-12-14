@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, nextTick, watch } from 'vue';
 import AttractionMap from './components/AttractionMap.vue';
 import LocalListings from './components/LocalListings.vue';
 import MyBookmarks from './components/MyBookmarks.vue';
@@ -72,6 +72,45 @@ const themes = [
     { value: 'fortresses', label: '炮台' },
     { value: 'other', label: '其他景点' },
 ];
+
+// 标题与封面跟随已提交的筛选，避免编辑表单时与当前结果不一致。
+const attractionMasthead = computed(() => {
+    const query = new URLSearchParams(appliedQuery.value || '');
+    const title = themes.find((item) => item.value === query.get('theme'))?.label
+        || regions.find((item) => item.value === query.get('region'))?.label
+        || categories.find((item) => item.value === query.get('category'))?.label
+        || '观光景点';
+    const square = allAttractions.value.find((place) => place.artwork === 'senado')?.image_url;
+    const cover = attractions.value.find((place) => place.image_url)?.image_url;
+    return { title, image: appliedQuery.value ? cover || square : square || cover };
+});
+
+const mapArea = ref(null);
+const resultList = ref(null);
+
+// 从首页下方的主题和地区入口进入时显示页首。
+watch(activePage, (page) => {
+    if (page === 'attractions') window.scrollTo(0, 0);
+});
+
+async function locateOnMap(id) {
+    selectAttraction(id);
+    await nextTick();
+    mapArea.value?.scrollIntoView({ block: 'nearest' });
+}
+
+async function selectFromMap(id) {
+    selectAttraction(id);
+    await nextTick();
+    // 仅滚动列表，避免手机上点击标记时把地图移出视口。
+    const list = resultList.value;
+    const card = list?.querySelector('.is-selected');
+    if (!card) return;
+    const top = card.offsetTop - list.scrollTop;
+    if (top < 0 || top + card.offsetHeight > list.clientHeight) {
+        list.scrollTop = card.offsetTop - 3;
+    }
+}
 
 // 当前选中的景点
 const selectedId = ref(null);
@@ -336,16 +375,12 @@ onMounted(() => {
         </el-header>
 
         <el-main class="site-main">
-            <section v-if="activePage !== 'home'" class="hero">
+            <section v-if="activePage !== 'home' && activePage !== 'attractions'" class="hero">
                 <p class="eyebrow">DISCOVER MACAO</p>
-                <h1 v-if="activePage === 'attractions'">在澳门，发现城市的另一面。</h1>
-                <h1 v-else-if="activePage === 'discovery'">从街头味道到澳门手信。</h1>
+                <h1 v-if="activePage === 'discovery'">从街头味道到澳门手信。</h1>
                 <h1 v-else-if="activePage === 'planner'">规划属于你的澳门漫步。</h1>
                 <h1 v-else>收藏你的澳门记忆。</h1>
-                <p v-if="activePage === 'attractions'">
-                    从世界文化遗产到城市街巷，探索澳门独特的历史、文化与生活。
-                </p>
-                <p v-else-if="activePage === 'discovery'">
+                <p v-if="activePage === 'discovery'">
                     从街头美食到特色手信，发现澳门独特的本地生活与城市风味。
                 </p>
                 <p v-else-if="activePage === 'planner'">
@@ -364,202 +399,170 @@ onMounted(() => {
                 @explore-theme="exploreTheme"
                 @explore-region="exploreRegion"
             />
-            <template v-else-if="activePage === 'attractions'">
-                <el-card shadow="never">
-                    <el-form label-position="top" @submit.prevent="loadAttractions">
-                        <el-row :gutter="16">
-                            <el-col :xs="24" :sm="12" :lg="8">
-                                <el-form-item label="搜索景点">
-                                    <el-input
-                                        v-model="keyword"
-                                        type="search"
-                                        placeholder="输入景点名称、英文名称或地址"
-                                        clearable
-                                    />
-                                </el-form-item>
-                            </el-col>
-                            <el-col :xs="24" :sm="12" :lg="6">
-                                <el-form-item label="选择区域">
-                                    <el-select v-model="region" :empty-values="[null, undefined]">
-                                        <el-option
-                                            v-for="item in regions"
-                                            :key="item.value"
-                                            :label="item.label"
-                                            :value="item.value"
-                                        />
-                                    </el-select>
-                                </el-form-item>
-                            </el-col>
-                            <el-col :xs="24" :sm="12" :lg="5">
-                                <el-form-item label="选择分类">
-                                    <el-select v-model="category" :empty-values="[null, undefined]">
-                                        <el-option
-                                            v-for="item in categories"
-                                            :key="item.value"
-                                            :label="item.label"
-                                            :value="item.value"
-                                        />
-                                    </el-select>
-                                </el-form-item>
-                            </el-col>
-                            <el-col :xs="24" :sm="12" :lg="5">
-                                <el-form-item label="选择观光主题">
-                                    <el-select v-model="theme" :empty-values="[null, undefined]">
-                                        <el-option
-                                            v-for="item in themes"
-                                            :key="item.value"
-                                            :label="item.label"
-                                            :value="item.value"
-                                        />
-                                    </el-select>
-                                </el-form-item>
-                            </el-col>
-                        </el-row>
-                        <el-space wrap>
-                            <el-checkbox v-model="lessKnownOnly">只看小众景点</el-checkbox>
-                            <el-button type="primary" native-type="submit" :loading="loading"
-                                >搜索</el-button
-                            >
-                            <el-button :disabled="loading" @click="resetFilters">重置</el-button>
-                        </el-space>
-                    </el-form>
-                </el-card>
-
-                <section class="page-section">
-                    <div class="section-heading">
-                        <div>
-                            <p class="eyebrow">MACAO MAP</p>
-                            <h2>地图探索</h2>
+            <section
+                v-else-if="activePage === 'attractions'"
+                class="attraction-page"
+                aria-labelledby="attraction-title"
+            >
+                <header class="attraction-masthead">
+                    <div class="attraction-intro">
+                        <div class="attraction-kicker">
+                            <button type="button" @click="activePage = 'home'">首页</button>
+                            / SIGHTSEEING
                         </div>
-                        <el-text type="info">点击地图标记查看景点</el-text>
+                        <h1 id="attraction-title">{{ attractionMasthead.title }}</h1>
+                        <p>从世界遗产到街巷小景，按主题和地区找想去的地方。</p>
+                        <el-button @click="mapArea?.scrollIntoView()">查看地图 ↓</el-button>
                     </div>
-                    <AttractionMap
-                        :places="attractions"
-                        :selected-id="selectedId"
-                        @select="selectAttraction"
-                    />
-                    <el-card v-if="selectedPlace" shadow="never" class="section-gap">
-                        <strong>{{ selectedPlace.name }}</strong>
-                        <p>{{ selectedPlace.address }}</p>
-                        <el-space wrap>
-                            <el-link
-                                :href="googleMapsUrl(selectedPlace)"
+                    <div v-if="attractionMasthead.image" class="attraction-cover">
+                        <img :src="attractionMasthead.image" alt="" />
+                    </div>
+                </header>
+
+                <div class="attraction-layout">
+                    <div>
+                        <el-form class="attraction-filters" label-position="top" @submit.prevent="loadAttractions">
+                            <el-input
+                                v-model="keyword"
+                                class="attraction-search"
+                                type="search"
+                                aria-label="搜索景点"
+                                placeholder="搜索名称、英文名或地址…"
+                                clearable
+                            >
+                                <template #prefix><span aria-hidden="true">⌕</span></template>
+                            </el-input>
+                            <el-form-item label="区域">
+                                <el-select v-model="region" :empty-values="[null, undefined]">
+                                    <el-option
+                                        v-for="item in regions"
+                                        :key="item.value"
+                                        :label="item.label"
+                                        :value="item.value"
+                                    />
+                                </el-select>
+                            </el-form-item>
+                            <el-form-item label="分类">
+                                <el-select v-model="category" :empty-values="[null, undefined]">
+                                    <el-option
+                                        v-for="item in categories"
+                                        :key="item.value"
+                                        :label="item.label"
+                                        :value="item.value"
+                                    />
+                                </el-select>
+                            </el-form-item>
+                            <el-form-item class="attraction-theme" label="观光主题">
+                                <el-select v-model="theme" :empty-values="[null, undefined]">
+                                    <el-option
+                                        v-for="item in themes"
+                                        :key="item.value"
+                                        :label="item.label"
+                                        :value="item.value"
+                                    />
+                                </el-select>
+                            </el-form-item>
+                            <div class="attraction-submit">
+                                <el-checkbox v-model="lessKnownOnly">只看小众景点</el-checkbox>
+                                <el-button type="primary" native-type="submit" :loading="loading">搜索</el-button>
+                                <el-button :disabled="loading" @click="resetFilters">重置</el-button>
+                            </div>
+                        </el-form>
+
+                        <div class="attraction-count">
+                            <span role="status">共 {{ attractions.length }} 个景点</span>
+                            <el-link v-if="exportUrl && !loading && !error" :href="exportUrl" type="primary">
+                                导出当前结果 ↓
+                            </el-link>
+                        </div>
+                        <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
+                        <div
+                            v-else
+                            v-loading="loading"
+                            element-loading-text="正在加载景点..."
+                            class="loading-region"
+                        >
+                            <div
+                                v-if="attractions.length"
+                                :key="appliedQuery"
+                                ref="resultList"
+                                class="attraction-results"
+                                role="region"
+                                aria-label="景点列表"
+                                tabindex="0"
+                            >
+                                <article
+                                    v-for="place in attractions"
+                                    :key="place.id"
+                                    class="attraction-result"
+                                    :class="{ 'is-selected': selectedId === place.id }"
+                                >
+                                    <div class="attraction-thumbnail">
+                                        <img v-if="place.image_url" :src="place.image_url" :alt="place.name" loading="lazy" />
+                                        <span v-else>暂无图片</span>
+                                    </div>
+                                    <div class="attraction-copy">
+                                        <p class="attraction-label">
+                                            {{ place.region_label }} · {{ place.category_label }}
+                                            <template v-for="topic in place.sight_topics" :key="topic.id">
+                                                · {{ topic.name }}
+                                            </template>
+                                            <span v-if="place.less_known">小众景点</span>
+                                        </p>
+                                        <h3>{{ place.name }}</h3>
+                                        <p class="attraction-summary">{{ place.summary }}</p>
+                                        <div class="attraction-actions">
+                                            <el-button @click="openAttractionDetails(place)">查看详情</el-button>
+                                            <el-button
+                                                link
+                                                type="primary"
+                                                :aria-pressed="selectedId === place.id"
+                                                @click="locateOnMap(place.id)"
+                                            >地图定位</el-button>
+                                        </div>
+                                    </div>
+                                </article>
+                            </div>
+                            <el-empty v-else-if="!loading" description="暂时没有找到景点，请调整搜索条件。" />
+                        </div>
+                    </div>
+
+                    <section ref="mapArea" class="attraction-map" aria-labelledby="attraction-map-title">
+                        <header>
+                            <div>
+                                <p class="attraction-kicker">MACAO MAP</p>
+                                <h2 id="attraction-map-title">地图探索</h2>
+                            </div>
+                            <a
+                                href="https://www.openstreetmap.org/copyright"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                >Google Maps 导航 ↗</el-link
-                            >
-                            <el-button @click="selectedId = null">取消选择</el-button>
-                        </el-space>
-                    </el-card>
-                </section>
-
-                <section class="page-section">
-                    <div class="section-heading">
-                        <div>
-                            <p class="eyebrow">THE ATTRACTIONS</p>
-                            <h2>探索景点</h2>
-                        </div>
-                        <el-space wrap>
-                            <el-text type="info">{{ attractions.length }} 个景点</el-text>
-                            <el-link
-                                v-if="exportUrl && !loading && !error"
-                                :href="exportUrl"
-                                type="primary"
-                                >导出当前结果 ↓</el-link
-                            >
-                        </el-space>
-                    </div>
-                    <el-alert
-                        v-if="error"
-                        :title="error"
-                        type="error"
-                        :closable="false"
-                        show-icon
-                    />
-                    <div
-                        v-loading="loading"
-                        element-loading-text="正在加载景点..."
-                        class="loading-region"
-                    >
-                        <el-row v-if="!error && attractions.length" :gutter="20" class="card-row">
-                            <el-col
-                                v-for="place in attractions"
-                                :key="place.id"
-                                :xs="24"
-                                :sm="12"
-                                :lg="8"
-                            >
-                                <el-card
-                                    shadow="hover"
-                                    :class="[
-                                        'content-card',
-                                        { 'is-selected': selectedId === place.id },
-                                    ]"
-                                >
-                                    <el-image
-                                        v-if="place.image_url"
-                                        :src="place.image_url"
-                                        :alt="place.name"
-                                        fit="cover"
-                                        loading="lazy"
-                                        class="card-image"
-                                    />
-                                    <div v-else class="image-placeholder card-image">暂无图片</div>
-                                    <el-space wrap>
-                                        <el-tag>{{ place.category_label }}</el-tag>
-                                        <el-tag type="info">{{ place.region_label }}</el-tag>
-                                    </el-space>
-                                    <h3>{{ place.name }}</h3>
-                                    <el-text v-if="place.name_en" type="info" size="small">{{
-                                        place.name_en
-                                    }}</el-text>
-                                    <p class="summary">{{ place.summary }}</p>
-                                    <el-descriptions :column="1" size="small">
-                                        <el-descriptions-item label="地址">{{
-                                            place.address
-                                        }}</el-descriptions-item>
-                                        <el-descriptions-item label="开放时间">{{
-                                            place.hours
-                                        }}</el-descriptions-item>
-                                        <el-descriptions-item label="门票">{{
-                                            place.admission
-                                        }}</el-descriptions-item>
-                                    </el-descriptions>
-                                    <el-space wrap>
-                                        <el-tag type="info" size="small"
-                                            >{{ place.visit_minutes }} 分钟</el-tag
-                                        >
-                                        <el-tag
-                                            v-for="topic in place.sight_topics"
-                                            :key="topic.id"
-                                            type="info"
-                                            size="small"
-                                            >{{ topic.name }}</el-tag
-                                        >
-                                        <el-tag v-if="place.less_known" type="warning" size="small"
-                                            >小众景点</el-tag
-                                        >
-                                    </el-space>
-                                    <el-space wrap class="section-gap">
-                                        <el-button
-                                            type="primary"
-                                            @click="openAttractionDetails(place)"
-                                            >查看详情</el-button
-                                        >
-                                        <el-button @click="selectAttraction(place.id)"
-                                            >地图定位</el-button
-                                        >
-                                    </el-space>
-                                </el-card>
-                            </el-col>
-                        </el-row>
-                        <el-empty
-                            v-else-if="!loading && !error"
-                            description="暂时没有找到景点，请调整搜索条件。"
+                            >© OpenStreetMap contributors</a>
+                        </header>
+                        <AttractionMap
+                            :places="attractions"
+                            :selected-id="selectedId"
+                            @select="selectFromMap"
                         />
-                    </div>
-                </section>
-            </template>
+                        <div v-if="selectedPlace" class="attraction-selection" aria-live="polite">
+                            <img v-if="selectedPlace.image_url" :src="selectedPlace.image_url" alt="" />
+                            <div>
+                                <strong>{{ selectedPlace.name }}</strong>
+                                <p>{{ selectedPlace.address }}</p>
+                                <div class="attraction-actions">
+                                    <el-link
+                                        :href="googleMapsUrl(selectedPlace)"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        type="primary"
+                                    >Google Maps 导航 ↗</el-link>
+                                    <el-button link @click="selectedId = null">取消选择</el-button>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </section>
             <LocalListings
                 v-else-if="activePage === 'discovery'"
                 :attractions="allAttractions"
