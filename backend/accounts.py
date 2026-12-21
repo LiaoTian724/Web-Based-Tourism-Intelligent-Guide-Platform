@@ -7,20 +7,19 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods
 
 from .forms import RegistrationForm
-from .models import Profile
-
-FRONTEND_URL = "http://127.0.0.1:5173/"
+from .models import Category, Profile
 
 
 def get_frontend_url(request):
+    """仅接受本站返回地址，未指定时回到前端首页。"""
     target = request.POST.get("next") or request.GET.get("next")
 
-    allowed_hosts = {request.get_host(), "127.0.0.1:5173"}
+    allowed_hosts = {request.get_host()}
 
     if target and url_has_allowed_host_and_scheme(target, allowed_hosts, require_https=request.is_secure()):
         return target
 
-    return FRONTEND_URL
+    return "/"
 
 
 @require_http_methods(["GET", "POST"])
@@ -52,14 +51,19 @@ def register(request):
 @ensure_csrf_cookie
 @require_GET
 def current_account(request):
+    """仅向当前用户返回与规则行程类别兼容的默认兴趣。"""
     user = request.user
 
     if not user.is_authenticated:
         return JsonResponse({"authenticated": False, "account": None, "staff": False})
 
+    interests = Profile.objects.filter(user=user).values_list("interests", flat=True).first()
+    defaults = [key for key in Category.values if key in interests] if isinstance(interests, list) else []
     return JsonResponse(
         {
             "authenticated": True,
+            "user_id": user.pk,
+            "planner_interests": defaults,
             "account": user.first_name.strip() or user.username,
             "staff": user.is_staff,
         }

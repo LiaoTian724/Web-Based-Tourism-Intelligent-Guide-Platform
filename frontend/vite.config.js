@@ -17,22 +17,12 @@ export default defineConfig({
         host: '127.0.0.1',
         port: 5173,
 
-        // 将 API 请求转发到 Django
+        // 保留浏览器的 Host，让 Django 在同一来源校验登录和表单请求。
         proxy: {
-            '/api': {
+            '^/(api|accounts|admin|static)/': {
                 target: 'http://127.0.0.1:8008',
-                changeOrigin: true
+                changeOrigin: false,
             },
-
-            '/accounts': {
-                target: 'http://127.0.0.1:8008',
-                changeOrigin: true
-            },
-
-            '/static': {
-                target: 'http://127.0.0.1:8008',
-                changeOrigin: true
-            }
-        }
-    }
+        },
+    },
 })

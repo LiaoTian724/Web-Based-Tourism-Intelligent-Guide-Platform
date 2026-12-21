@@ -82,12 +82,12 @@
         </form>
 
         {% if register %}
-        <p>已有账号？ <a href="{% url 'login' %}">前往登录</a></p>
+        <p>已有账号？ <a href="{% url 'login' %}{% if next %}?next={{ next|urlencode:'' }}{% endif %}">前往登录</a></p>
         {% else %}
-        <p>还没有账号？ <a href="{% url 'register' %}">立即注册</a></p>
+        <p>还没有账号？ <a href="{% url 'register' %}{% if next %}?next={{ next|urlencode:'' }}{% endif %}">立即注册</a></p>
         {% endif %}
 
-        <a href="http://127.0.0.1:5173/">返回首页</a>
+        <a href="/">返回首页</a>
     </main>
 </body>
 

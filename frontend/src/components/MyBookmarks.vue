@@ -1,6 +1,10 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 
+const props = defineProps({
+    loginUrl: { type: String, required: true },
+});
+
 // 收藏数据
 const items = ref([]);
 const loading = ref(false);
@@ -99,7 +103,7 @@ async function removeBookmark(item) {
         });
 
         if (response.status === 401) {
-            window.location.href = '/accounts/login/?next=/';
+            window.location.href = props.loginUrl;
             return;
         }
 
@@ -153,7 +157,7 @@ onMounted(loadBookmarks);
             <p>正在加载收藏…</p>
         </div>
         <el-empty v-else-if="needLogin" class="bookmark-state" description="登录后即可查看你的收藏。">
-            <el-button tag="a" href="/accounts/login/?next=/" type="primary">前往登录</el-button>
+            <el-button tag="a" :href="loginUrl" type="primary">前往登录</el-button>
         </el-empty>
         <div v-else-if="error" class="bookmark-state">
             <el-alert :title="'暂时无法加载收藏 · ' + error" type="error" :closable="false" show-icon />

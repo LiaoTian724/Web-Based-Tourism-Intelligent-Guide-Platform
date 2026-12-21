@@ -100,6 +100,7 @@ export const tourRoutes = [
         tip: '这条路线以户外步行为主。沿水边时注意路面和天气，入内参观前先看现场告示。',
         stops: [
             {
+                slug: 'coloane-pier',
                 name: '路环码头',
                 mapQuery: '路环码头 澳门',
                 address: '路环码头一带',
@@ -107,6 +108,7 @@ export const tourRoutes = [
                 note: '从码头边看水岸与对岸，再沿村边走向旧街。',
             },
             {
+                slug: 'sam-seng-temple-in-coloane',
                 name: '路环三圣宫',
                 mapQuery: '路环三圣宫 金花庙 澳门',
                 address: '路环村内',

@@ -121,6 +121,31 @@ class AttractionFilterTests(TestCase):
 
         return {item["name"] for item in response.json()["items"]}
 
+    def test_attraction_walking_link(self):
+        """使用景点经纬度生成步行导航，不硬编码起点。"""
+        from urllib.parse import parse_qs, urlsplit
+
+        response = self.client.get(reverse("attractions"), {"q": "妈阁庙"})
+        item = response.json()["items"][0]
+        link = urlsplit(item["navigation_url"])
+        self.assertEqual(link.netloc, "www.google.com")
+        self.assertEqual(link.path, "/maps/dir/")
+        self.assertEqual(parse_qs(link.query), {
+            "api": ["1"], "destination": ["22.190000,113.540000"], "travelmode": ["walking"],
+        })
+
+    def test_attraction_gallery_uses_resolved_image_key(self):
+        """主图回退到景点标识时，附图也按相同标识查找，缺图时不返回失效链接。"""
+        from unittest.mock import patch
+
+        photos = {"a-ma-temple": "/main.jpg", "a-ma-temple-detail": "/extra.jpg"}
+        with patch("backend.views.find_image", side_effect=lambda folder, key: photos.get(key, "")):
+            items = self.client.get(reverse("attractions")).json()["items"]
+        by_slug = {item["slug"]: item for item in items}
+        self.assertEqual(by_slug["a-ma-temple"]["image_url"], "/main.jpg")
+        self.assertEqual(by_slug["a-ma-temple"]["detail_image_url"], "/extra.jpg")
+        self.assertEqual(by_slug["unknown-place"]["detail_image_url"], "")
+
     def test_heritage_filter(self):
         self.assertSetEqual(self.get_names(theme="heritage"), {"妈阁庙", "郑家大屋", "历史广场"})
 
@@ -151,3 +176,28 @@ class AttractionFilterTests(TestCase):
         content = response.content.decode("utf-8")
         self.assertIn("郑家大屋", content)
         self.assertNotIn("妈阁庙", content)
+
+class AccountReturnTests(TestCase):
+    def test_account_switch_preserves_filters(self):
+        """登录和注册互换时保留完整站内目标，包括查询中的转义字符。"""
+        from urllib.parse import quote
+
+        target = "/#attractions?q=%E6%BE%B3%2B&region=peninsula"
+        for page, other in [("login", "register"), ("register", "login")]:
+            response = self.client.get(reverse(page), {"next": target})
+            self.assertContains(response, f'{reverse(other)}?next={quote(target, safe="")}')
+
+    def test_login_and_logout_redirects(self):
+        """登录返回原业务页，退出后使用同源首页。"""
+        get_user_model().objects.create_user(username="visitor", password="test-password")
+        response = self.client.post(reverse("login"), {
+            "username": "visitor", "password": "test-password", "next": "/#discovery/craft",
+        })
+        self.assertRedirects(response, "/#discovery/craft", fetch_redirect_response=False)
+        self.assertRedirects(self.client.post(reverse("logout")), "/", fetch_redirect_response=False)
+
+    def test_external_return_is_ignored(self):
+        """登录和注册均不接受外站作为返回地址。"""
+        for page in ["login", "register"]:
+            response = self.client.get(reverse(page), {"next": "https://example.org/elsewhere"})
+            self.assertNotContains(response, "example.org")

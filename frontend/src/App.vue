@@ -1,5 +1,8 @@
 <script setup>
-import { ref, onMounted, computed, nextTick, watch } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed, nextTick } from 'vue';
+import { attractionQuestion, saveGuestQuestion, takeGuestQuestion } from './utils/guideDraft.js';
+import { readRoute, accountUrl } from './utils/navigation.js';
+import AttractionGallery from './components/AttractionGallery.vue';
 import AttractionMap from './components/AttractionMap.vue';
 import LocalListings from './components/LocalListings.vue';
 import MyBookmarks from './components/MyBookmarks.vue';
@@ -13,7 +16,6 @@ import { recordDetailView } from './utils/interactions.js';
 const allAttractions = ref([]);
 // 当前筛选后的景点
 const attractions = ref([]);
-const activePage = ref('home');
 
 // 用户信息
 const account = ref(null);
@@ -89,10 +91,55 @@ const attractionMasthead = computed(() => {
 const mapArea = ref(null);
 const resultList = ref(null);
 
-// 从首页的主题或地区入口进入景点探索，以及切换到 AI 智能导览时，都从页首开始显示。
-watch(activePage, (page) => {
-    if (page === 'attractions' || page === 'guide') window.scrollTo(0, 0);
-});
+// 页面和已提交的筛选以地址为准，编辑中的表单不会改动历史记录。
+const filters = { region: regions, category: categories, theme: themes };
+const hash = ref(window.location.hash);
+const route = computed(() => readRoute(hash.value, filters));
+const activePage = computed(() => route.value.page);
+const loginUrl = computed(() => accountUrl('login', hash.value));
+
+const guideDraft = ref(activePage.value === 'guide' ? takeGuestQuestion() : '');
+
+function askGuide(text) {
+    detailVisible.value = false;
+    guideDraft.value = text;
+    navigate('guide');
+}
+
+function rememberGuestQuestion() {
+    if (activePage.value === 'guide' && !account.value?.authenticated) {
+        saveGuestQuestion(guideDraft.value);
+    }
+}
+
+function navigate(path) {
+    window.location.hash = path;
+}
+
+// 从主导航返回景点页时沿用上次成功提交的查询。
+function selectPage(page) {
+    if (page === activePage.value && !route.value.tour && !route.value.anchor) return;
+    navigate(page === 'attractions' && appliedQuery.value ? page + '?' + appliedQuery.value : page);
+}
+
+async function syncRoute() {
+    const previous = route.value;
+    hash.value = window.location.hash;
+    const current = route.value;
+    detailVisible.value = false;
+    if (current.params) applyFilters(current.params);
+
+    await nextTick();
+    if (current !== route.value) return;
+    if (current.anchor) {
+        document.getElementById(current.anchor)?.scrollIntoView();
+    } else if (previous.tour && current.page === 'home' && !current.tour) {
+        document.getElementById('home-walk-' + previous.tour.id)?.focus();
+    } else if (previous.page !== current.page || previous.tour !== current.tour || previous.anchor) {
+        document.querySelector('.site-main')?.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+    }
+}
 
 // 从景点卡片选中指定景点，等待页面更新后将地图滚动到可见区域。
 async function locateOnMap(id) {
@@ -141,29 +188,13 @@ function openAttractionDetails(place) {
     });
 }
 
-// Google Maps 导航
-function googleMapsUrl(place) {
-    // 优先使用景点名称搜索
-    let query = '';
-
-    if (place.name && place.name.trim() !== '') {
-        query = place.name + ' 澳门';
-    }
-    // 没有名称时，使用经纬度
-    else if (
-        place.lat != null &&
-        place.lng != null &&
-        String(place.lat).trim() !== '' &&
-        String(place.lng).trim() !== '' &&
-        Number.isFinite(Number(place.lat)) &&
-        Number.isFinite(Number(place.lng))
-    ) {
-        query = `${place.lat},${place.lng}`;
-    }
-
-    // 没有名称和有效经纬度，不生成链接
-    if (query === '') return '';
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+// 地图地区只改变已提交查询中的地区，保留其他筛选及历史记录。
+function changeMapRegion(value) {
+    const params = new URLSearchParams(route.value.params);
+    if (value) params.set('region', value);
+    else params.delete('region');
+    selectedId.value = null;
+    navigate('attractions' + (params.size ? '?' + params : ''));
 }
 
 // 将非空的搜索词和已选筛选条件转换为景点查询接口使用的 URL 参数。
@@ -198,39 +229,41 @@ const exportUrl = computed(() => {
     return query ? `/api/attractions/export/?${query}` : '/api/attractions/export/';
 });
 
-// 统一获取景点数据
-async function fetchAttractions(params = new URLSearchParams()) {
-    // 如果正在加载，就不重复请求
-    if (loading.value) {
-        return;
+// 全量目录同时供首页、路线和美食使用，不能被景点筛选请求取消。
+async function requestPlaces(query, signal) {
+    const response = await fetch('/api/attractions/' + (query ? '?' + query : ''), { signal });
+    if (!response.ok) throw new Error('获取景点失败');
+    const result = await response.json();
+    return result.items || [];
+}
+
+let catalogueRequest;
+function loadCatalogue() {
+    if (!catalogueRequest) {
+        catalogueRequest = requestPlaces('').then((items) => {
+            allAttractions.value = items;
+            return items;
+        }).finally(() => {
+            catalogueRequest = null;
+        });
     }
+    return catalogueRequest;
+}
+
+// 切换筛选或浏览历史时只允许最后一次请求更新结果。
+let searchController;
+async function fetchAttractions(params = new URLSearchParams()) {
+    searchController?.abort();
+    const controller = new AbortController();
+    searchController = controller;
     loading.value = true;
     error.value = '';
 
-    const query = params.toString(); // 获取搜索参数
-    let url = '/api/attractions/'; // 拼接请求网址
-    if (query !== '') {
-        url = url + '?' + query;
-    }
-
+    const query = params.toString();
     try {
-        const response = await fetch(url);
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
-
-        const result = await response.json(); // 获取后端返回的数据
-        let items = result.items;
-        if (!items) {
-            items = [];
-        }
-
-        attractions.value = items; // 更新当前景点列表
-
-        // 如果没有搜索条件，更新完整景点目录
-        if (query === '') {
-            allAttractions.value = items;
-        }
+        const items = query ? await requestPlaces(query, controller.signal) : await loadCatalogue();
+        if (controller.signal.aborted) return;
+        attractions.value = items;
         appliedQuery.value = query; // 保存当前搜索条件
 
         // 检查之前选中的景点是否还在列表中
@@ -250,25 +283,31 @@ async function fetchAttractions(params = new URLSearchParams()) {
             }
         }
     } catch (err) {
+        if (controller.signal.aborted) return;
         error.value = err.message || '获取景点失败';
         console.error(err);
     } finally {
-        loading.value = false;
+        if (!controller.signal.aborted) loading.value = false;
     }
 }
 
-// 获取完整景点目录
-function loadAllAttractions() {
-    const params = new URLSearchParams();
-
-    return fetchAttractions(params);
+function applyFilters(params) {
+    keyword.value = params.get('q') || '';
+    region.value = params.get('region') || '';
+    category.value = params.get('category') || '';
+    theme.value = params.get('theme') || '';
+    lessKnownOnly.value = params.has('less_known');
+    fetchAttractions(params);
 }
 
-// 根据当前搜索条件获取景点
 function loadAttractions() {
     const params = buildAttractionParams();
-
-    return fetchAttractions(params);
+    const path = 'attractions' + (params.size ? '?' + params : '');
+    if (hash.value === '#' + path) {
+        applyFilters(route.value.params);
+    } else {
+        navigate(path);
+    }
 }
 
 // 重置筛选
@@ -290,8 +329,6 @@ function exploreAttractions({ region: selectedRegion = '', theme: selectedTheme 
     lessKnownOnly.value = false;
 
     selectedId.value = null;
-    activePage.value = 'attractions';
-
     loadAttractions();
 }
 
@@ -327,8 +364,20 @@ async function loadAccount() {
 
 // 页面加载后获取数据
 onMounted(() => {
-    loadAllAttractions();
+    window.addEventListener('hashchange', syncRoute);
+    if (route.value.params) {
+        if (route.value.params.size) loadCatalogue().catch(console.error);
+        applyFilters(route.value.params);
+    } else {
+        fetchAttractions();
+    }
+    if (route.value.anchor) document.getElementById(route.value.anchor)?.scrollIntoView();
     accountReady.value = loadAccount();
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('hashchange', syncRoute);
+    searchController?.abort();
 });
 </script>
 
@@ -346,9 +395,9 @@ onMounted(() => {
                 :default-active="activePage"
                 mode="horizontal"
                 :ellipsis="false"
-                :style="activePage === 'guide' ? { flexWrap: 'wrap', height: 'auto' } : null"
+                :style="activePage === 'guide' || route.tour ? { flexWrap: 'wrap', height: 'auto' } : null"
                 class="site-nav"
-                @select="activePage = $event"
+                @select="selectPage"
             >
                 <el-menu-item index="home">首页</el-menu-item>
                 <el-menu-item index="attractions">景点探索</el-menu-item>
@@ -363,7 +412,7 @@ onMounted(() => {
                     <span>你好，{{ account.account }}</span>
                     <el-link
                         v-if="account.staff"
-                        href="http://127.0.0.1:8008/admin/"
+                        href="/admin/"
                         target="_blank"
                         rel="noopener noreferrer"
                         >管理后台</el-link
@@ -374,14 +423,14 @@ onMounted(() => {
                     </form>
                 </template>
                 <template v-else-if="account">
-                    <el-link href="/accounts/login/?next=/">登录</el-link>
-                    <el-link href="/accounts/register/?next=/">注册</el-link>
+                    <el-link :href="loginUrl" @click="rememberGuestQuestion">登录</el-link>
+                    <el-link :href="accountUrl('register', hash)" @click="rememberGuestQuestion">注册</el-link>
                 </template>
                 <el-text v-else type="info">正在检查登录状态...</el-text>
             </el-space>
         </el-header>
 
-        <el-main class="site-main">
+        <el-main class="site-main" tabindex="-1">
             <section v-if="!['home', 'attractions', 'guide'].includes(activePage)" class="hero">
                 <p class="eyebrow">DISCOVER MACAO</p>
                 <h1 v-if="activePage === 'discovery'">从街头味道到澳门手信。</h1>
@@ -399,9 +448,11 @@ onMounted(() => {
             <HomePage
                 v-if="activePage === 'home'"
                 :attractions="allAttractions"
+                :selected-tour="route.tour"
                 :themes="themes"
                 :regions="regions"
-                @navigate="activePage = $event"
+                @navigate="navigate"
+                @ask-guide="askGuide"
                 @open-place="openAttractionDetails"
                 @explore-theme="exploreTheme"
                 @explore-region="exploreRegion"
@@ -414,7 +465,7 @@ onMounted(() => {
                 <header class="attraction-masthead">
                     <div class="attraction-intro">
                         <div class="attraction-kicker">
-                            <button type="button" @click="activePage = 'home'">首页</button>
+                            <button type="button" @click="navigate('home')">首页</button>
                             / SIGHTSEEING
                         </div>
                         <h1 id="attraction-title">{{ attractionMasthead.title }}</h1>
@@ -547,6 +598,9 @@ onMounted(() => {
                             >© OpenStreetMap contributors</a>
                         </header>
                         <AttractionMap
+                            :regions="regions"
+                            :region="route.params.get('region') || ''"
+                            @change-region="changeMapRegion"
                             :places="attractions"
                             :selected-id="selectedId"
                             @select="selectFromMap"
@@ -557,12 +611,13 @@ onMounted(() => {
                                 <strong>{{ selectedPlace.name }}</strong>
                                 <p>{{ selectedPlace.address }}</p>
                                 <div class="attraction-actions">
+                                    <el-button @click="openAttractionDetails(selectedPlace)">查看详情</el-button>
                                     <el-link
-                                        :href="googleMapsUrl(selectedPlace)"
+                                        :href="selectedPlace.navigation_url"
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         type="primary"
-                                    >Google Maps 导航 ↗</el-link>
+                                    >Google Maps 步行导航 ↗</el-link>
                                     <el-button link @click="selectedId = null">取消选择</el-button>
                                 </div>
                             </div>
@@ -572,28 +627,36 @@ onMounted(() => {
             </section>
             <LocalListings
                 v-else-if="activePage === 'discovery'"
+                :login-url="loginUrl"
+                :kind="route.kind"
+                @change-kind="navigate($event === 'product' ? 'discovery/craft' : 'discovery')"
                 :attractions="allAttractions"
                 :account="account"
                 :account-ready="accountReady"
             />
-            <ItineraryPlanner
-                v-else-if="activePage === 'planner'"
-                :categories="categories"
+            <GuidePanel
+                v-else-if="activePage === 'guide'"
+                v-model:draft="guideDraft"
+                :login-url="loginUrl"
                 :account="account"
+                @login="rememberGuestQuestion"
             />
-            <GuidePanel v-else-if="activePage === 'guide'" :account="account" />
-            <MyBookmarks v-else />
+            <MyBookmarks v-else-if="activePage === 'bookmarks'" :login-url="loginUrl" />
+            <KeepAlive>
+                <ItineraryPlanner
+                    v-if="activePage === 'planner'"
+                    :ai-mode="route.ai"
+                    :login-url="loginUrl"
+                    :categories="categories"
+                    @ask-guide="askGuide"
+                    :account="account"
+                />
+            </KeepAlive>
         </el-main>
 
-        <el-dialog v-model="detailVisible" :title="detailPlace?.name" width="min(640px, 92vw)">
+        <el-dialog v-model="detailVisible" :title="detailPlace?.name" width="min(640px, 92vw)" destroy-on-close>
             <template v-if="detailPlace">
-                <el-image
-                    v-if="detailPlace.image_url"
-                    :src="detailPlace.image_url"
-                    :alt="detailPlace.name"
-                    fit="cover"
-                    class="detail-image"
-                />
+                <AttractionGallery v-if="detailPlace.image_url" :key="detailPlace.id" :place="detailPlace" />
                 <p v-if="detailPlace.name_en">
                     <el-text type="info">{{ detailPlace.name_en }}</el-text>
                 </p>
@@ -619,11 +682,20 @@ onMounted(() => {
                 </el-descriptions>
                 <el-space wrap>
                     <el-link
-                        :href="googleMapsUrl(detailPlace)"
+                        :href="detailPlace.navigation_url"
                         target="_blank"
                         rel="noopener noreferrer"
-                        >Google Maps 导航 ↗</el-link
+                        >Google Maps 步行导航 ↗</el-link
                     >
+                    <el-link
+                        v-if="/^https?:\/\//i.test(detailPlace.source_url)"
+                        :href="detailPlace.source_url"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >官方景点资料 ↗</el-link>
+                    <el-button type="primary" @click="askGuide(attractionQuestion(detailPlace))">
+                        问 AI 导览
+                    </el-button>
                 </el-space>
             </template>
         </el-dialog>

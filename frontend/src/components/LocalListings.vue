@@ -3,6 +3,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { recordDetailView } from '../utils/interactions.js';
 
 const props = defineProps({
+    loginUrl: { type: String, required: true },
+    kind: { type: String, required: true },
     attractions: { type: Array, default: () => [] },
     account: { type: Object, default: null },
     accountReady: { type: Promise, default: null },
@@ -14,12 +16,16 @@ const loading = ref(false);
 const error = ref('');
 
 // 页面状态
-const kind = ref('food');
+const emit = defineEmits(['change-kind']);
+const kind = computed({
+    get: () => props.kind,
+    set: (value) => emit('change-kind', value),
+});
 const keyword = ref('');
 const area = ref('');
 const label = ref('');
 const foodGroup = ref('');
-const sort = ref('distance');
+const sort = ref(props.kind === 'food' ? 'distance' : 'rating');
 const referenceId = ref('');
 const selectedItem = ref(null);
 let reviewController = null;
@@ -175,7 +181,7 @@ function getCsrfToken() {
 async function toggleBookmark(item) {
     // 如果没有登录，跳转到登录页面
     if (!props.account?.authenticated) {
-        window.location.href = `/accounts/login/?next=${encodeURIComponent(window.location.href)}`;
+        window.location.href = props.loginUrl;
         return;
     }
 
@@ -190,7 +196,7 @@ async function toggleBookmark(item) {
         });
 
         if (response.status === 401) {
-            window.location.href = `/accounts/login/?next=${encodeURIComponent(window.location.href)}`;
+            window.location.href = props.loginUrl;
             return;
         }
         if (!response.ok) {
@@ -645,7 +651,7 @@ watch([dialogOpened, reviewLoading], ([opened, loadingReviews]) => {
                             >提交评价</el-button
                         >
                     </el-form>
-                    <el-link v-else-if="!reviewLoading" href="/accounts/login/?next=/"
+                    <el-link v-else-if="!reviewLoading" :href="loginUrl"
                         >登录后发表评价</el-link
                     >
                     <h3>其他游客的评价</h3>

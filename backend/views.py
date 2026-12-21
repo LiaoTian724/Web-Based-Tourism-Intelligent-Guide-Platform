@@ -30,6 +30,7 @@ SIGHT_TOPICS = {"heritage": "澳门世界遗产", **dict(SightType.choices)}
 
 # 给地点加属性
 def attraction_to_dict(place):
+    """返回景点资料、可用的照片和单站步行导航。"""
     if place.world_heritage:
         topics = ["heritage"]
     else:
@@ -44,9 +45,11 @@ def attraction_to_dict(place):
     # place.sight_type = "churches"
     # topics = ["heritage", "churches"]
 
-    image_url = find_image("attractions", place.artwork)
+    image_key = place.artwork
+    image_url = find_image("attractions", image_key)
     if not image_url:
-        image_url = find_image("attractions", place.slug)
+        image_key = place.slug
+        image_url = find_image("attractions", image_key)
 
     return {
         "id": place.id,
@@ -74,6 +77,8 @@ def attraction_to_dict(place):
         "source_url": place.source_url,
         "artwork": place.artwork,
         "image_url": image_url,
+        "detail_image_url": find_image("attractions", f"{image_key}-detail") if image_url else "",
+        "navigation_url": google_directions([place]),
     }
 
 

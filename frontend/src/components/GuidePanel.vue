@@ -2,9 +2,12 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
 const props = defineProps({
+    loginUrl: { type: String, required: true },
     account: { type: Object, default: null },
 });
 
+const emit = defineEmits(['login']);
+const draft = defineModel('draft', { type: String, required: true });
 const sessionLimit = 40;
 const prompts = [
     { label: '景点故事', question: '大三巴牌坊为什么只剩一面墙？' },
@@ -16,12 +19,22 @@ const prompts = [
 const sessions = ref([]);
 const activeId = ref(null);
 const turns = ref([]);
-const question = ref('');
+// 新问题归页面草稿所有，历史会话的追问只在当前会话内编辑。
+const followUp = ref('');
+const question = computed({
+    get: () => activeId.value === null ? draft.value : followUp.value,
+    set(text) {
+        if (activeId.value === null) draft.value = text;
+        else followUp.value = text;
+    },
+});
+const atLimit = computed(() => sessions.value.length >= sessionLimit);
 const phase = ref('');
 const sessionError = ref('');
 const historyError = ref('');
 const sendError = ref('');
 const composer = ref(null);
+const form = ref(null);
 const transcript = ref(null);
 let controller = null;
 
@@ -81,17 +94,28 @@ function beginRequest(stage) {
     return controller.signal;
 }
 
-// 账号变化时清空上一个用户的会话、消息和草稿；只有已登录用户才加载会话。
+// 等待页面导航及会话列表排版结束，再显示草稿，避免自动弹出手机键盘。
+function revealDraft() {
+    if (!draft.value) return;
+    requestAnimationFrame(() => {
+        if (draft.value && activeId.value === null) {
+            form.value?.scrollIntoView({ block: 'nearest' });
+        }
+    });
+}
+
+// 加载账户和重试时保留新问题，避免最近的历史会话接收联动草稿。
 async function loadSessions() {
     sessions.value = [];
     activeId.value = null;
     turns.value = [];
-    question.value = '';
+    followUp.value = '';
     sessionError.value = '';
     historyError.value = '';
     sendError.value = '';
     if (!props.account?.authenticated) {
         cancelRequest();
+        revealDraft();
         return;
     }
 
@@ -107,15 +131,20 @@ async function loadSessions() {
         if (!signal.aborted) phase.value = '';
     }
     // 后端已按最近更新时间倒序排列。
-    if (!signal.aborted && sessions.value.length) await selectSession(sessions.value[0].id);
+    if (signal.aborted) return;
+    if (draft.value) revealDraft();
+    else if (sessions.value.length) {
+        await selectSession(sessions.value[0].id);
+    }
 }
 
 // 清空旧内容后按编号读取历史。传入 null 只打开本地草稿，不创建数据库记录。
 async function selectSession(id) {
     if (!props.account?.authenticated || phase.value === 'sending') return;
+    if (id === null && activeId.value === null) draft.value = '';
     activeId.value = id;
     turns.value = [];
-    question.value = '';
+    followUp.value = '';
     historyError.value = '';
     sendError.value = '';
     if (id === null) {
@@ -142,6 +171,14 @@ async function selectSession(id) {
     }
 }
 
+// 会话达到上限后，只有用户明确选择并确认才将草稿带入已有对话。
+function useDraftHere() {
+    if (inputDisabled.value || activeId.value === null || followUp.value) return;
+    followUp.value = draft.value;
+    draft.value = '';
+    composer.value?.focus();
+}
+
 // 将示例问题填入输入框供用户编辑，不自动发送，也不消耗额度。
 function choosePrompt(text) {
     if (inputDisabled.value) return;
@@ -153,7 +190,7 @@ function choosePrompt(text) {
 async function sendQuestion() {
     const text = question.value.trim();
     if (!props.account?.authenticated || inputDisabled.value || !text || text.length > 400) return;
-    if (activeId.value === null && sessions.value.length >= sessionLimit) return;
+    if (activeId.value === null && atLimit.value) return;
 
     const signal = beginRequest('sending');
     sendError.value = '';
@@ -162,6 +199,9 @@ async function sendQuestion() {
             const session = await requestGuide('/api/guide/sessions/', signal, {});
             if (signal.aborted) return;
             if (!Number.isInteger(session.id)) throw new Error('未能获取新会话编号。');
+            // 首次提交失败时，保留原文供用户在刚创建的会话中修改和重试。
+            followUp.value = question.value;
+            draft.value = '';
             activeId.value = session.id;
             sessions.value.unshift(session);
         }
@@ -239,16 +279,18 @@ onBeforeUnmount(cancelRequest);
                     </small>
                 </header>
                 <el-button
-                    :disabled="!!sessionError || phase === 'sessions' || phase === 'sending' || sessions.length >= sessionLimit"
+                    :disabled="!!sessionError || phase === 'sessions' || phase === 'sending' || (atLimit && !draft)"
                     @click="selectSession(null)"
-                >＋ 新对话</el-button>
+                >
+                    {{ !draft ? '＋ 新对话' : activeId === null ? '清空草稿' : '返回问题草稿' }}
+                </el-button>
                 <p v-if="phase === 'sessions'" role="status">正在加载会话…</p>
                 <el-alert v-else-if="sessionError" type="error" :title="sessionError" :closable="false">
                     <el-button link @click="loadSessions">重试</el-button>
                 </el-alert>
                 <p v-else-if="!sessions.length">发送第一个问题后，对话会保存在这里。</p>
                 <template v-else>
-                    <p v-if="sessions.length >= sessionLimit">已达 40 个会话上限，请选择已有会话继续提问。</p>
+                    <p v-if="atLimit">已达 40 个会话上限，请选择已有会话继续提问。</p>
                     <ul>
                         <li v-for="session in sessions" :key="session.id">
                             <button
@@ -287,12 +329,21 @@ onBeforeUnmount(cancelRequest);
                         <div class="guide-answer"><strong>澳门向导</strong><p>{{ turn.answer }}</p></div>
                     </article>
                 </div>
-                <p v-else-if="!sessionError && !phase" class="guide-note">
+                <p v-else-if="!draft && !sessionError && !phase" class="guide-note">
                     选择一个示例，或写下你想了解的澳门故事。
                 </p>
 
                 <el-alert v-if="sendError" :title="sendError" type="error" :closable="false" show-icon />
-                <form class="guide-composer" @submit.prevent="sendQuestion">
+                <p v-if="activeId === null && draft" class="guide-note">
+                    {{ atLimit ? '会话已满，请先选择已有会话，再将草稿带入。' : '问题草稿可编辑，点击“发送问题”后才会提交。' }}
+                </p>
+                <el-button
+                    v-else-if="atLimit && draft && activeId !== null"
+                    link type="primary"
+                    :disabled="inputDisabled || !!followUp"
+                    @click="useDraftHere"
+                >将草稿带入当前会话</el-button>
+                <form ref="form" class="guide-composer" @submit.prevent="sendQuestion">
                     <el-input
                         ref="composer"
                         v-model="question"
@@ -311,9 +362,9 @@ onBeforeUnmount(cancelRequest);
                             type="primary"
                             native-type="submit"
                             :loading="phase === 'sending'"
-                            :disabled="inputDisabled || !question.trim()"
+                            :disabled="inputDisabled || !question.trim() || (activeId === null && atLimit)"
                         >{{ phase === 'sending' ? '正在回复…' : '发送问题' }}</el-button>
-                        <a v-else href="/accounts/login/?next=/">登录使用</a>
+                        <a v-else :href="loginUrl" @click="emit('login')">登录使用</a>
                     </div>
                 </form>
             </section>

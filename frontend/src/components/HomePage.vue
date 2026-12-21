@@ -1,11 +1,14 @@
 <script setup>
-import { ref, computed, nextTick } from 'vue';
+import { ref, computed } from 'vue';
 import AttractionMap from './AttractionMap.vue';
 import HomeRail from './HomeRail.vue';
 import TodayPanel from './TodayPanel.vue';
+import { tourQuestion } from '../utils/guideDraft.js';
 import { tourRoutes } from '../data/tourRoutes';
+import { resolveTourStops, walkingRouteUrl } from '../utils/tourNavigation.js';
 
 const props = defineProps({
+    selectedTour: { type: Object, default: null },
     attractions: {
         type: Array,
         default: () => [],
@@ -20,10 +23,17 @@ const props = defineProps({
     },
 });
 
-const emit = defineEmits(['navigate', 'open-place', 'explore-theme', 'explore-region']);
-const selectedTour = ref(null);
-const tourDetail = ref(null);
+const emit = defineEmits(['ask-guide', 'navigate', 'open-place', 'explore-theme', 'explore-region']);
 const selectedMapId = ref(null);
+const mapRegion = ref('');
+const mapPlaces = computed(() => mapRegion.value
+    ? props.attractions.filter((place) => place.region === mapRegion.value)
+    : props.attractions);
+
+function changeMapRegion(region) {
+    mapRegion.value = region;
+    selectedMapId.value = null;
+}
 
 function openMapPlace(id) {
     const place = props.attractions.find((item) => item.id === id);
@@ -53,20 +63,6 @@ const travelTips = [
     },
 ];
 
-async function openTour(tour) {
-    selectedTour.value = tour;
-    await nextTick();
-    tourDetail.value?.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
-}
-
-async function closeTour() {
-    const id = selectedTour.value.id;
-    selectedTour.value = null;
-    await nextTick();
-    document.getElementById('home-walk-' + id)?.focus();
-}
-
 // 根据图片编号查找已有景点照片
 function tourImage(tour) {
     const place = props.attractions.find(
@@ -75,18 +71,10 @@ function tourImage(tour) {
     return place?.image_url || '';
 }
 
-// 根据 slug 查找路线中的景点
-const routeStops = computed(() => {
-    if (!selectedTour.value) return [];
-
-    return selectedTour.value.stops.map((stop) => {
-        const place = props.attractions.find((item) =>
-            stop.slug ? item.slug === stop.slug : item.name === stop.name,
-        );
-
-        return { ...stop, place };
-    });
-});
+const routeStops = computed(() =>
+    resolveTourStops(props.selectedTour?.stops || [], props.attractions),
+);
+const routeUrl = computed(() => walkingRouteUrl(routeStops.value));
 
 const topicPhotos = {
     heritage: 'senado',
@@ -192,7 +180,7 @@ const regionCards = computed(() =>
                     :id="'home-walk-' + tour.id"
                     type="button"
                     class="home-photo home-walk"
-                    @click="openTour(tour)"
+                    @click="emit('navigate', 'tour/' + tour.id)"
                 >
                     <img v-if="tourImage(tour)" :src="tourImage(tour)" alt="" loading="lazy" />
                     <span>
@@ -257,12 +245,17 @@ const regionCards = computed(() =>
                 <div>
                     <p class="home-kicker">03 / MACAO MAP</p>
                     <h2 id="home-map-title">澳门景点地图</h2>
-                    <p>拖动或缩放地图，点击景点标记查看详情或导航。</p>
+                    <p>点击带“处”的标记放大，选择景点查看详情或导航。</p>
                 </div>
-                <el-button @click="emit('navigate', 'attractions')">进入景点探索 →</el-button>
+                <el-button @click="emit('navigate', mapRegion ? 'attractions?region=' + mapRegion : 'attractions')">
+                    进入景点探索 →
+                </el-button>
             </header>
             <AttractionMap
-                :places="attractions"
+                :places="mapPlaces"
+                :regions="regions"
+                :region="mapRegion"
+                @change-region="changeMapRegion"
                 :selected-id="selectedMapId"
                 @select="openMapPlace"
             />
@@ -301,8 +294,8 @@ const regionCards = computed(() =>
     </section>
 
     <!-- 路线详情 -->
-    <section v-else ref="tourDetail" tabindex="-1" class="page-section">
-        <el-button @click="closeTour"> ← 返回首页 </el-button>
+    <section v-else class="page-section">
+        <el-button @click="emit('navigate', 'home')"> ← 返回首页 </el-button>
 
         <div class="hero">
             <p class="eyebrow">{{ selectedTour.area }} · {{ selectedTour.theme }}</p>
@@ -312,6 +305,17 @@ const regionCards = computed(() =>
                 <el-tag>{{ selectedTour.duration }}</el-tag>
                 <el-tag>{{ selectedTour.stops.length }} 站</el-tag>
                 <el-tag type="info">步行路线</el-tag>
+                <el-button
+                    v-if="routeUrl"
+                    tag="a"
+                    type="primary"
+                    :href="routeUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >整条路线步行导航 ↗</el-button>
+                <el-button @click="emit('ask-guide', tourQuestion(selectedTour, routeStops))">
+                    问 AI 导览
+                </el-button>
             </el-space>
         </div>
 
@@ -320,6 +324,10 @@ const regionCards = computed(() =>
                 <h2>沿途景点</h2>
             </template>
 
+            <p v-if="!routeUrl" role="status">部分站点资料暂不可用，请逐站查看地图。</p>
+            <p v-else-if="routeStops.some(stop => !stop.located)">
+                部分站点按名称定位，出发前请在 Google Maps 确认位置。
+            </p>
             <el-timeline>
                 <el-timeline-item
                     v-for="(stop, index) in routeStops"
@@ -334,21 +342,17 @@ const regionCards = computed(() =>
                         建议停留：{{ stop.place?.visit_minutes || stop.minutes }}分钟
                     </p>
 
-                    <el-button v-if="stop.place" @click="emit('open-place', stop.place)">
-                        查看景点详情
-                    </el-button>
-
-                    <el-link
-                        v-if="stop.mapQuery && !stop.place"
-                        :href="
-                            'https://www.google.com/maps/search/?api=1&query=' +
-                            encodeURIComponent(stop.mapQuery)
-                        "
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        查看地图
-                    </el-link>
+                    <el-space wrap>
+                        <el-button v-if="stop.place" @click="emit('open-place', stop.place)">
+                            查看景点详情
+                        </el-button>
+                        <el-link
+                            :href="stop.mapUrl"
+                            type="primary"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >{{ stop.located ? '步行导航' : '按名称搜索地图（待确认）' }} ↗</el-link>
+                    </el-space>
                 </el-timeline-item>
             </el-timeline>
 

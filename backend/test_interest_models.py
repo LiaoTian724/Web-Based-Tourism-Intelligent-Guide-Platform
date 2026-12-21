@@ -32,6 +32,25 @@ class InterestModelTests(TestCase):
         self.assertTrue(PlanForm({"interests": ["food"], "budget_minutes": 60}).is_valid())
         self.assertFalse(PlanForm({"interests": ["souvenir"], "budget_minutes": 60}).is_valid())
 
+    def test_account_only_returns_compatible_planner_defaults(self):
+        """仅带入规划表单支持的类别，保留旧账户的美食类别。"""
+        values = ["culture", "local_snacks", "history", "design", "food", "photography"]
+        profile = Profile.objects.create(user=self.user, interests=values)
+        self.client.force_login(self.user)
+        account = self.client.get(reverse("account")).json()
+        self.assertEqual(account["user_id"], self.user.pk)
+        self.assertEqual(account["planner_interests"], Category.values)
+        profile.refresh_from_db()
+        self.assertEqual(profile.interests, values)
+
+    def test_no_planner_defaults_without_profile_or_login(self):
+        """访客和没有偏好档案的用户可自行选择规划类别。"""
+        guest = self.client.get(reverse("account")).json()
+        self.assertNotIn("user_id", guest)
+        self.assertNotIn("planner_interests", guest)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(reverse("account")).json()["planner_interests"], [])
+
     def test_multiple_cross_category_tags_round_trip(self):
         for obj in (self.attraction, self.listing):
             obj.tags = ["history", "souvenir", "design"]

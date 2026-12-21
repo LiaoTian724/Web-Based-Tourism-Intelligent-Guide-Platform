@@ -26,7 +26,7 @@ SECRET_KEY = 'django-insecure-7#d&a)3aw=y3q7(wbota$ey%v-e31v_*#5nxd_3)2*_pbqp2g_
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "").split()
 
 
 # Application definition
@@ -138,17 +138,9 @@ MAILERS = {
 
 LOGIN_URL = "/accounts/login/"
 
-LOGIN_REDIRECT_URL = "http://127.0.0.1:5173/"
+LOGIN_REDIRECT_URL = "/"
 
-LOGOUT_REDIRECT_URL = "http://127.0.0.1:5173/"
-
-CSRF_TRUSTED_ORIGINS = [
-    "http://127.0.0.1:5173"
-]
-
-
-
-
+LOGOUT_REDIRECT_URL = "/"
 
 # AI Guide - Ark API Configuration
 ARK_API_KEY = os.getenv("ARK_API_KEY", "")

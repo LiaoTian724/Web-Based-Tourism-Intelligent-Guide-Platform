@@ -1,7 +1,12 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import AiItinerary from './AiItinerary.vue';
+import { itineraryQuestion } from '../utils/guideDraft.js';
 
+const emit = defineEmits(['ask-guide']);
 const props = defineProps({
+    aiMode: Boolean,
+    loginUrl: { type: String, required: true },
     categories: { type: Array, required: true },
     account: { type: Object, default: null },
 });
@@ -45,18 +50,79 @@ async function loadSavedTrips() {
     }
 }
 
-// 登录状态变化时加载历史行程
-watch(
-    () => props.account?.authenticated,
-    (authenticated) => {
-        if (authenticated) {
-            loadSavedTrips();
-        } else {
-            savedTrips.value = [];
+// 站点、导航地址和私人历史只从服务端获取。标签页内只存输入和恢复所需的标识。
+const draftKey = 'macau.rule-plan.v1';
+let edited = false;
+
+function rememberDraft() {
+    if (!props.account) return;
+    try {
+        sessionStorage.setItem(draftKey, JSON.stringify({
+            owner: props.account.user_id ?? null,
+            interests: interests.value,
+            budget: budgetMinutes.value,
+            generated: Boolean(trip.value),
+            savedId: trip.value?.id ?? null,
+        }));
+    } catch {
+        // 浏览器禁止存储时，切页仍由 KeepAlive 保留当前行程。
+    }
+}
+
+function readDraft(account) {
+    try {
+        const draft = JSON.parse(sessionStorage.getItem(draftKey));
+        if (!draft) return null;
+        if (draft.owner !== null && draft.owner !== account.user_id) {
+            sessionStorage.removeItem(draftKey);
+            return null;
         }
-    },
-    { immediate: true }, // 注册时先执行一次，以后数据变化时继续执行
-);
+        if (!Number.isInteger(draft.budget) || draft.budget < 30 || draft.budget > 480
+            || !Array.isArray(draft.interests)) return null;
+        return draft;
+    } catch {
+        return null;
+    }
+}
+
+// 偏好改变后要求重新生成，避免用新预算保存旧路线。
+function changePreferences() {
+    edited = true;
+    trip.value = null;
+    message.value = '';
+    error.value = '';
+    rememberDraft();
+}
+
+// 直接打开 AI 页面时，等首次进入规则页再恢复规则预览，避免后台重新规划。
+let restoredAccount = null;
+watch([() => props.account, () => props.aiMode], async ([account, aiMode]) => {
+    if (!account || aiMode || account === restoredAccount) return;
+    restoredAccount = account;
+    const history = account.authenticated ? loadSavedTrips() : null;
+    // 异步取得账户时，不覆盖用户已编辑的表单或正在生成的预览。
+    if (edited || loading.value || trip.value) {
+        rememberDraft();
+        return;
+    }
+    const draft = readDraft(account);
+    const requested = draft?.interests ?? account.planner_interests ?? [];
+    interests.value = interestOptions.value.map((item) => item.value)
+        .filter((key) => requested.includes(key));
+    if (!draft) return;
+    budgetMinutes.value = draft.budget;
+    if (draft.savedId) {
+        await history;
+        if (!edited && !loading.value && !trip.value) {
+            trip.value = savedTrips.value.find((item) => item.id === draft.savedId) ?? null;
+        }
+    } else if (draft.generated) {
+        // 登录返回或刷新时重新核算公开目录，不会自动保存。
+        await generatePlan(false);
+    } else {
+        rememberDraft();
+    }
+}, { immediate: true });
 
 // 生成或保存行程   POST
 async function generatePlan(save = false) {
@@ -117,6 +183,7 @@ async function generatePlan(save = false) {
         }
 
         trip.value = data;
+        rememberDraft();
 
         if (save && data.id) {
             message.value = '行程已保存';
@@ -132,7 +199,28 @@ async function generatePlan(save = false) {
 
 <template>
     <section class="planner-page">
-        <div class="planner-layout">
+        <nav class="planner-modes" aria-label="行程规划方式">
+            <a href="#planner" :aria-current="!aiMode ? 'page' : null">规则行程</a>
+            <a href="#planner/ai" :aria-current="aiMode ? 'page' : null">AI 行程</a>
+        </nav>
+        <div v-show="aiMode">
+            <AiItinerary
+                v-if="account?.authenticated"
+                :key="account.user_id"
+                :active="aiMode"
+                :options="interestOptions"
+                :defaults="account.planner_interests"
+                :login-url="loginUrl"
+                :csrf-token="getCsrfToken"
+            />
+            <section v-else class="planner-config">
+                <p class="planner-kicker">AI WALKING ROUTE</p>
+                <h2>让 AI 按你的偏好安排路线</h2>
+                <p class="planner-note">登录后可生成 2–4 站的步行草案，并查看最近 8 条记录。与 AI 导览共享额度。</p>
+                <el-link :href="loginUrl" type="primary">登录后使用 AI 行程 →</el-link>
+            </section>
+        </div>
+        <div v-show="!aiMode" class="planner-layout">
             <section class="planner-config" aria-labelledby="planner-config-title">
                 <p class="planner-kicker">01 / PREFERENCES</p>
                 <h2 id="planner-config-title">设置你的行程</h2>
@@ -142,7 +230,7 @@ async function generatePlan(save = false) {
                     @submit.prevent="generatePlan(false)"
                 >
                     <el-form-item label="感兴趣的景点类型（可多选）">
-                        <el-checkbox-group v-model="interests" class="planner-interests">
+                        <el-checkbox-group v-model="interests" class="planner-interests" @change="changePreferences">
                             <el-checkbox
                                 v-for="item in interestOptions"
                                 :key="item.value"
@@ -159,6 +247,7 @@ async function generatePlan(save = false) {
                             :max="480"
                             :precision="0"
                             :value-on-clear="180"
+                            @change="changePreferences"
                         />
                         <span class="planner-range">30–480 分钟</span>
                     </el-form-item>
@@ -206,9 +295,13 @@ async function generatePlan(save = false) {
                             rel="noopener noreferrer"
                             type="primary"
                         >在 Google Maps 中查看路线 ↗</el-link>
+                        <el-button
+                            :disabled="loading"
+                            @click="emit('ask-guide', itineraryQuestion(trip, budgetMinutes))"
+                        >问 AI 优化这条路线</el-button>
                         <el-link
                             v-if="account && !account.authenticated"
-                            href="/accounts/login/?next=/"
+                            :href="loginUrl"
                             type="primary"
                         >登录后保存行程</el-link>
                         <el-button
@@ -242,7 +335,7 @@ async function generatePlan(save = false) {
             </section>
         </div>
 
-        <section v-if="account?.authenticated" class="planner-history" aria-labelledby="planner-history-title">
+        <section v-if="!aiMode && account?.authenticated" class="planner-history" aria-labelledby="planner-history-title">
             <header class="planner-heading">
                 <div>
                     <p class="planner-kicker">SAVED WALKS</p>
@@ -274,3 +367,26 @@ async function generatePlan(save = false) {
         </section>
     </section>
 </template>
+
+<style scoped>
+.planner-modes {
+    display: inline-flex;
+    margin-bottom: 16px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--white);
+}
+.planner-modes a {
+    padding: 8px 20px;
+    color: var(--muted);
+    font-weight: 650;
+    font-size: .9rem;
+    text-decoration: none;
+    border-radius: 9px;
+}
+.planner-modes [aria-current] {
+    background: var(--green);
+    color: var(--white);
+}
+</style>
